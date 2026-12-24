@@ -305,8 +305,27 @@ builder.Services.AddAuthorization();
 
 // Register services
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient(GmailAccessTokenProvider.GmailHttpClientName, client =>
+{
+    client.Timeout = GmailApiEmailService.DefaultSendTimeout;
+});
 builder.Services.AddScoped<IGeminiService, GeminiService>();
-builder.Services.AddTransient<IEmailService, EmailService>();
+
+// Configure Email Delivery (Gmail API over HTTPS recommended for Production; MailKit SMTP preserved for local Development)
+var emailResolution = EmailProviderResolver.Resolve(
+    (sectionKey, nestedEnvKey, flatEnvKey) => GetNonEmptyConfig(builder.Configuration, sectionKey, nestedEnvKey, flatEnvKey),
+    builder.Environment.IsDevelopment());
+
+builder.Services.AddSingleton(emailResolution.GmailOptions);
+builder.Services.AddSingleton<IGmailTokenProvider, GmailAccessTokenProvider>();
+if (emailResolution.Provider == EmailProviderKind.Smtp)
+{
+    builder.Services.AddTransient<IEmailService, EmailService>();
+}
+else
+{
+    builder.Services.AddTransient<IEmailService, GmailApiEmailService>();
+}
 builder.Services.AddHostedService<InterviewReminderBackgroundService>();
 
 // Configure Object Storage (Development defaults to Local unless cloud S3/Supabase/R2 is configured; Production requires valid cloud object storage)
@@ -380,6 +399,11 @@ if (!app.Environment.IsDevelopment() && allowedOrigins.Count == 0)
 if (!storageState.IsConfiguredAndValid)
 {
     app.Logger.LogError("Object storage configuration is missing or invalid ({Reason}). Readiness checks will return 503 until resolved.", storageState.ErrorReason ?? "Unconfigured");
+}
+
+if (emailResolution.Provider == EmailProviderKind.GmailApi && !emailResolution.GmailOptions.IsConfiguredAndValid)
+{
+    app.Logger.LogWarning("Email delivery is set to Gmail API, but configuration is incomplete ({Reason}). Emails will be skipped without failing startup.", emailResolution.WarningReason ?? "Unconfigured");
 }
 
 app.UseExceptionHandler(exceptionHandlerApp =>

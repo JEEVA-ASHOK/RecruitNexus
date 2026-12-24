@@ -910,10 +910,16 @@ namespace backend.Controllers
                 user.ResetTokenExpiry = DateTime.UtcNow.AddMinutes(15);
                 await _context.SaveChangesAsync();
 
-                // Resolve Frontend Base URL dynamically
-                var frontendBaseUrl = _configuration["Frontend:BaseUrl"] 
-                                      ?? _configuration["FRONTEND_BASE_URL"] 
-                                      ?? Environment.GetEnvironmentVariable("FRONTEND_BASE_URL");
+                // Resolve Frontend Base URL dynamically using first non-empty, trimmed value
+                var frontendBaseUrl = new[]
+                {
+                    _configuration["Frontend:BaseUrl"],
+                    Environment.GetEnvironmentVariable("Frontend__BaseUrl"),
+                    _configuration["FRONTEND_BASE_URL"],
+                    Environment.GetEnvironmentVariable("FRONTEND_BASE_URL")
+                }
+                .Select(v => v?.Trim())
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
                 if (string.IsNullOrWhiteSpace(frontendBaseUrl))
                 {
