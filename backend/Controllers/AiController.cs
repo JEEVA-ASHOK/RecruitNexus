@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Models;
@@ -17,16 +18,23 @@ namespace backend.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [EnableRateLimiting("ai")]
     public class AiController : ControllerBase
     {
         private readonly RecruitmentDbContext _context;
         private readonly IGeminiService _geminiService;
+        private readonly IResumeTextExtractor _resumeTextExtractor;
         private readonly ILogger<AiController> _logger;
 
-        public AiController(RecruitmentDbContext context, IGeminiService geminiService, ILogger<AiController> logger)
+        public AiController(
+            RecruitmentDbContext context,
+            IGeminiService geminiService,
+            IResumeTextExtractor resumeTextExtractor,
+            ILogger<AiController> logger)
         {
             _context = context;
             _geminiService = geminiService;
+            _resumeTextExtractor = resumeTextExtractor;
             _logger = logger;
         }
 
@@ -130,9 +138,15 @@ System Overview Statistics:
             }
 
             // Call Gemini to get the contextual reply
-            var reply = await _geminiService.GetChatReplyAsync(request.Message, userContext, request.History);
-
-            return Ok(new ChatResponse { Reply = reply });
+            try
+            {
+                var reply = await _geminiService.GetChatReplyAsync(request.Message, userContext, request.History);
+                return Ok(new ChatResponse { Reply = reply });
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
         }
 
         [HttpPost("translate")]
@@ -144,8 +158,15 @@ System Overview Statistics:
                 return BadRequest(new { message = "Text and target language are required." });
             }
 
-            var translatedText = await _geminiService.TranslateTextAsync(request.Text, request.TargetLanguage);
-            return Ok(new TranslationResponse { TranslatedText = translatedText });
+            try
+            {
+                var translatedText = await _geminiService.TranslateTextAsync(request.Text, request.TargetLanguage);
+                return Ok(new TranslationResponse { TranslatedText = translatedText });
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
         }
 
         [HttpPost("generate-questions")]
@@ -157,45 +178,24 @@ System Overview Statistics:
                 return BadRequest(new { message = "Valid ApplicationId is required." });
             }
 
+            var userId = GetUserId();
+            if (!userId.HasValue)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+
             var application = await _context.Applications
+                .AsNoTracking()
                 .Include(a => a.Job)
-                .Include(a => a.Candidate)
-                .ThenInclude(c => c!.Profile)
                 .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
 
-            if (application == null || application.Job == null)
+            if (application == null || application.Job == null ||
+                !await IsAuthorizedForApplicationAsync(application, userId.Value, GetUserRole(), allowCandidate: false))
             {
-                return NotFound(new { message = "Application or associated job not found." });
+                return NotFound(new { message = "Application not found." });
             }
 
-            string resumeText = string.Empty;
-            if (application.Candidate?.Profile != null)
-            {
-                string resumePath = application.Candidate.Profile.ResumePath ?? string.Empty;
-                if (!string.IsNullOrEmpty(resumePath))
-                {
-                    try
-                    {
-                        var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "uploads", resumePath);
-                        if (System.IO.File.Exists(fullPath))
-                        {
-                            using var pdf = UglyToad.PdfPig.PdfDocument.Open(fullPath);
-                            var textBuilder = new StringBuilder();
-                            foreach (var page in pdf.GetPages())
-                            {
-                                textBuilder.AppendLine(page.Text);
-                            }
-                            resumeText = textBuilder.ToString();
-                        }
-                    }
-                    catch { }
-                }
-
-                if (string.IsNullOrEmpty(resumeText))
-                {
-                    resumeText = $"Candidate Bio: {application.Candidate.Profile.Bio}. Skills: {application.Candidate.Profile.Skills}. Experience: {application.Candidate.Profile.ExperienceYears} years.";
-                }
-            }
+            string resumeText = await ExtractCandidateResumeTextAsync(application.CandidateId);
 
             try
             {
@@ -207,6 +207,10 @@ System Overview Statistics:
                 );
 
                 return Ok(result);
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
             }
             catch (Exception ex)
             {
@@ -224,8 +228,19 @@ System Overview Statistics:
                 return BadRequest(new { message = "Valid InterviewId and QuestionsJson are required." });
             }
 
-            var interview = await _context.Interviews.FirstOrDefaultAsync(i => i.Id == request.InterviewId);
-            if (interview == null)
+            var userId = GetUserId();
+            if (!userId.HasValue)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+
+            var interview = await _context.Interviews
+                .Include(i => i.Application)
+                .ThenInclude(a => a!.Job)
+                .FirstOrDefaultAsync(i => i.Id == request.InterviewId);
+            var role = GetUserRole();
+            if (interview == null || (!IsAdmin(role) && (interview.Application == null ||
+                !await IsAuthorizedForApplicationAsync(interview.Application, userId.Value, role, allowCandidate: false))))
             {
                 return NotFound(new { message = "Interview record not found." });
             }
@@ -245,49 +260,30 @@ System Overview Statistics:
                 return BadRequest(new { message = "Valid ApplicationId is required." });
             }
 
+            var userId = GetUserId();
+            if (!userId.HasValue)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+
             var application = await _context.Applications
+                .AsNoTracking()
                 .Include(a => a.Job)
-                .Include(a => a.Candidate)
-                .ThenInclude(c => c!.Profile)
                 .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
 
-            if (application == null || application.Job == null)
+            if (application == null || application.Job == null ||
+                !await IsAuthorizedForApplicationAsync(application, userId.Value, GetUserRole(), allowCandidate: false))
             {
-                return NotFound(new { message = "Application or associated job not found." });
+                return NotFound(new { message = "Application not found." });
             }
 
-            string resumeText = string.Empty;
-            if (application.Candidate?.Profile != null)
-            {
-                string resumePath = application.Candidate.Profile.ResumePath ?? string.Empty;
-                if (!string.IsNullOrEmpty(resumePath))
-                {
-                    try
-                    {
-                        var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "uploads", resumePath);
-                        if (System.IO.File.Exists(fullPath))
-                        {
-                            using var pdf = UglyToad.PdfPig.PdfDocument.Open(fullPath);
-                            var textBuilder = new StringBuilder();
-                            foreach (var page in pdf.GetPages())
-                            {
-                                textBuilder.AppendLine(page.Text);
-                            }
-                            resumeText = textBuilder.ToString();
-                        }
-                    }
-                    catch { }
-                }
-
-                if (string.IsNullOrEmpty(resumeText))
-                {
-                    resumeText = $"Candidate Bio: {application.Candidate.Profile.Bio}. Skills: {application.Candidate.Profile.Skills}. Experience: {application.Candidate.Profile.ExperienceYears} years.";
-                }
-            }
+            string resumeText = await ExtractCandidateResumeTextAsync(application.CandidateId);
+            var candidate = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == application.CandidateId);
 
             // Fetch interview notes if available
             var interviewNotes = application.RecruiterNotes ?? string.Empty;
             var interviews = await _context.Interviews
+                .AsNoTracking()
                 .Where(i => i.ApplicationId == application.Id)
                 .ToListAsync();
 
@@ -301,7 +297,7 @@ System Overview Statistics:
             {
                 var result = await _geminiService.GenerateHiringDecisionAsync(
                     resumeText,
-                    application.Candidate?.FullName ?? "Candidate",
+                    candidate?.FullName ?? "Candidate",
                     application.Job.Title ?? "Position",
                     application.Job.Description ?? string.Empty,
                     application.Job.Requirements ?? string.Empty,
@@ -311,6 +307,10 @@ System Overview Statistics:
                 );
 
                 return Ok(result);
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
             }
             catch (Exception ex)
             {
@@ -336,18 +336,27 @@ System Overview Statistics:
                 return BadRequest(new { message = "Valid ApplicationId is required." });
             }
 
-            var application = await _context.Applications
-                .Include(a => a.Job)
-                .ThenInclude(j => j!.Company)
-                .Include(a => a.Candidate)
-                .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
-
-            if (application == null || application.Job == null)
+            var userId = GetUserId();
+            if (!userId.HasValue)
             {
-                return NotFound(new { message = "Application or associated job record not found." });
+                return Unauthorized(new { message = "Session expired or invalid user context." });
             }
 
-            string candidateName = application.Candidate?.FullName ?? "Valued Candidate";
+            var application = await _context.Applications
+                .AsNoTracking()
+                .Include(a => a.Job)
+                .ThenInclude(j => j!.Company)
+                .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
+
+            if (application == null || application.Job == null ||
+                !await IsAuthorizedForApplicationAsync(application, userId.Value, GetUserRole(), allowCandidate: false))
+            {
+                return NotFound(new { message = "Application not found." });
+            }
+
+            var candidate = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == application.CandidateId);
+
+            string candidateName = candidate?.FullName ?? "Valued Candidate";
             string jobTitle = application.Job.Title ?? "Position";
             string companyName = application.Job.Company?.Name ?? application.Job.CompanyName ?? "Enterprise Organization";
             string salaryRange = string.IsNullOrEmpty(application.Job.SalaryRange) ? "Competitive Market Compensation" : application.Job.SalaryRange;
@@ -369,6 +378,10 @@ System Overview Statistics:
 
                 return Ok(new { offerLetterContent });
             }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to generate offer letter via Gemini.");
@@ -385,18 +398,27 @@ System Overview Statistics:
                 return BadRequest(new { message = "Valid ApplicationId is required." });
             }
 
-            var application = await _context.Applications
-                .Include(a => a.Job)
-                .ThenInclude(j => j!.Company)
-                .Include(a => a.Candidate)
-                .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
-
-            if (application == null || application.Job == null)
+            var userId = GetUserId();
+            if (!userId.HasValue)
             {
-                return NotFound(new { message = "Application or associated job record not found." });
+                return Unauthorized(new { message = "Session expired or invalid user context." });
             }
 
-            string candidateName = application.Candidate?.FullName ?? "Valued Team Member";
+            var application = await _context.Applications
+                .AsNoTracking()
+                .Include(a => a.Job)
+                .ThenInclude(j => j!.Company)
+                .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
+
+            if (application == null || application.Job == null ||
+                !await IsAuthorizedForApplicationAsync(application, userId.Value, GetUserRole(), allowCandidate: true))
+            {
+                return NotFound(new { message = "Application not found." });
+            }
+
+            var candidate = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == application.CandidateId);
+
+            string candidateName = candidate?.FullName ?? "Valued Team Member";
             string jobTitle = application.Job.Title ?? "Position";
             string companyName = application.Job.Company?.Name ?? application.Job.CompanyName ?? "Enterprise Organization";
             string department = "Engineering & Technology";
@@ -413,6 +435,10 @@ System Overview Statistics:
                 );
 
                 return Ok(result);
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
             }
             catch (Exception ex)
             {
@@ -431,6 +457,59 @@ System Overview Statistics:
             }
         }
 
+        private bool IsAdmin(string role)
+        {
+            return User.IsInRole("Admin") || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task<bool> IsAuthorizedForApplicationAsync(Application application, int userId, string role, bool allowCandidate)
+        {
+            if (IsAdmin(role))
+            {
+                return true;
+            }
+
+            if (allowCandidate && (User.IsInRole("Candidate") || string.Equals(role, "Candidate", StringComparison.OrdinalIgnoreCase)))
+            {
+                return application.CandidateId == userId;
+            }
+
+            if (User.IsInRole("Recruiter") || string.Equals(role, "Recruiter", StringComparison.OrdinalIgnoreCase))
+            {
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+                if (recruiter == null)
+                {
+                    return false;
+                }
+
+                bool sameCompany = recruiter.CompanyId.HasValue &&
+                                   (application.CompanyId == recruiter.CompanyId.Value ||
+                                    application.Job?.CompanyId == recruiter.CompanyId.Value);
+                bool ownsJob = application.Job != null && application.Job.RecruiterId == userId;
+                return sameCompany || ownsJob;
+            }
+
+            return false;
+        }
+
+        private async Task<string> ExtractCandidateResumeTextAsync(int candidateId)
+        {
+            var profile = await _context.Profiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == candidateId);
+            if (profile == null)
+            {
+                return string.Empty;
+            }
+
+            string resumeText = await _resumeTextExtractor.TryExtractFromStorageAsync(profile.ResumePath, HttpContext.RequestAborted);
+
+            if (string.IsNullOrEmpty(resumeText))
+            {
+                resumeText = $"Candidate Bio: {profile.Bio}. Skills: {profile.Skills}. Experience: {profile.ExperienceYears} years.";
+            }
+
+            return resumeText;
+        }
+
         private int? GetUserId()
         {
             var claim = User.FindFirst(ClaimTypes.NameIdentifier)
@@ -445,8 +524,9 @@ System Overview Statistics:
 
         private string GetUserRole()
         {
-            var claim = User.FindFirst(ClaimTypes.Role);
-            return claim?.Value ?? "Candidate";
+            var claim = User.FindFirst(ClaimTypes.Role)
+                     ?? User.FindFirst("role");
+            return claim?.Value ?? string.Empty;
         }
     }
 

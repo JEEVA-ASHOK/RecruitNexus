@@ -4,11 +4,17 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using backend.DTOs;
 
 namespace backend.Services
 {
+    public class AiServiceNotConfiguredException : InvalidOperationException
+    {
+        public AiServiceNotConfiguredException() : base("AI service is not configured.") { }
+    }
+
     public interface IGeminiService
     {
         Task<ParsedResumeResult> ParseResumeAsync(string resumeText);
@@ -154,39 +160,81 @@ namespace backend.Services
         private readonly HttpClient _httpClient;
         private readonly string? _apiKey;
         private readonly string _modelName;
+        private readonly IHostEnvironment _environment;
         private readonly ILogger<GeminiService> _logger;
 
         private const string DefaultGeminiModel = "gemini-1.5-flash";
 
-        public GeminiService(HttpClient httpClient, IConfiguration configuration, ILogger<GeminiService> logger)
+        public GeminiService(HttpClient httpClient, IConfiguration configuration, IHostEnvironment environment, ILogger<GeminiService> logger)
         {
             _httpClient = httpClient;
+            _environment = environment;
             _logger = logger;
-            
-            // Prioritize IConfiguration (User Secrets / appsettings) before OS environment variables
-            _apiKey = configuration["Gemini:ApiKey"] 
-                       ?? configuration["GEMINI_API_KEY"] 
-                       ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
 
-            _modelName = configuration["Gemini:Model"] 
-                          ?? configuration["GEMINI_MODEL"] 
-                          ?? DefaultGeminiModel;
+            _apiKey = GetConfigValue(configuration, "Gemini:ApiKey", "Gemini__ApiKey", "GEMINI_API_KEY");
+            _modelName = GetConfigValue(configuration, "Gemini:Model", "Gemini__Model", "GEMINI_MODEL")
+                         ?? DefaultGeminiModel;
 
-            if (string.IsNullOrEmpty(_apiKey))
+            if (string.IsNullOrWhiteSpace(_apiKey))
             {
-                _logger.LogWarning("GEMINI_API_KEY is not configured. AI features will run in mock mode.");
+                if (_environment.IsDevelopment())
+                {
+                    _logger.LogWarning("Gemini API key is not configured. AI features will run in Development mock mode.");
+                }
+                else
+                {
+                    _logger.LogError("Gemini API key is not configured in {Environment}. AI endpoints will refuse mock fallback.", _environment.EnvironmentName);
+                }
             }
+        }
+
+        private static string? GetConfigValue(IConfiguration configuration, string sectionKey, string nestedEnvKey, string flatEnvKey)
+        {
+            var val = Environment.GetEnvironmentVariable(nestedEnvKey);
+            if (!string.IsNullOrWhiteSpace(val)) return val.Trim();
+
+            val = configuration[flatEnvKey];
+            if (!string.IsNullOrWhiteSpace(val)) return val.Trim();
+
+            val = Environment.GetEnvironmentVariable(flatEnvKey);
+            if (!string.IsNullOrWhiteSpace(val)) return val.Trim();
+
+            val = configuration[sectionKey];
+            return string.IsNullOrWhiteSpace(val) ? null : val.Trim();
+        }
+
+        private bool ShouldUseMockWhenKeyMissing()
+        {
+            if (!string.IsNullOrWhiteSpace(_apiKey))
+            {
+                return false;
+            }
+
+            if (_environment.IsDevelopment())
+            {
+                return true;
+            }
+
+            throw new AiServiceNotConfiguredException();
         }
 
         private string GetApiUrl(string? overrideModel = null)
         {
             string model = string.IsNullOrWhiteSpace(overrideModel) ? _modelName : overrideModel;
-            return $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={_apiKey}";
+            return $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
+        }
+
+        private async Task<HttpResponseMessage> PostToGeminiAsync(string jsonPayload, string? overrideModel = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, GetApiUrl(overrideModel));
+            request.Headers.Add("x-goog-api-key", _apiKey!);
+            request.Content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+            return await _httpClient.SendAsync(request);
         }
 
         public async Task<ParsedResumeResult> ParseResumeAsync(string resumeText)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 // Fallback Mock
                 return GetMockParsedResume(resumeText);
@@ -216,14 +264,14 @@ Resume text:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error parsing resume with Gemini API. Falling back to mock.");
+                _logger.LogError("Error parsing resume with Gemini API ({ErrorType}). Falling back to mock.", ex.GetType().Name);
                 return GetMockParsedResume(resumeText);
             }
         }
 
         public async Task<JobMatchResult> MatchResumeAsync(string resumeText, string jobTitle, string jobDescription, string jobRequirements)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockMatchResult(resumeText, jobTitle, jobDescription, jobRequirements);
             }
@@ -266,7 +314,7 @@ Candidate Resume:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error matching resume with Gemini API. Falling back to content-based matcher.");
+                _logger.LogError("Error matching resume with Gemini API ({ErrorType}). Falling back to content-based matcher.", ex.GetType().Name);
                 return GetMockMatchResult(resumeText, jobTitle, jobDescription, jobRequirements);
             }
         }
@@ -324,7 +372,7 @@ Candidate Resume:
 
         public async Task<InterviewQuestionsResult> GenerateInterviewQuestionsAsync(string resumeText, string jobTitle, string jobDescription, string jobRequirements)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockQuestions(jobTitle, jobDescription, jobRequirements);
             }
@@ -384,16 +432,13 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error generating interview questions with Gemini API. Falling back to job-specific mock.");
+                _logger.LogError("Error generating interview questions with Gemini API ({ErrorType}). Falling back to job-specific mock.", ex.GetType().Name);
                 return GetMockQuestions(jobTitle, jobDescription, jobRequirements);
             }
         }
 
         private async Task<string> CallGeminiApiAsync(string prompt)
         {
-            // We use the gemini-1.5-flash model which is stable and quick
-            string url = GetApiUrl();
-
             var requestBody = new
             {
                 contents = new[]
@@ -413,9 +458,7 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
             };
 
             string jsonPayload = JsonSerializer.Serialize(requestBody);
-            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-            HttpResponseMessage response = await _httpClient.PostAsync(url, content);
+            HttpResponseMessage response = await PostToGeminiAsync(jsonPayload);
             response.EnsureSuccessStatusCode();
 
             string rawResponse = await response.Content.ReadAsStringAsync();
@@ -511,7 +554,7 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
 
         public async Task<string> GetChatReplyAsync(string message, string userContext, List<ChatMessageDto> history)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetSmartFallbackChatReply(message, userContext);
             }
@@ -542,8 +585,6 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
 
             try
             {
-                string url = GetApiUrl();
-
                 var requestBody = new
                 {
                     contents = new[]
@@ -559,12 +600,10 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
                 };
 
                 string jsonPayload = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                HttpResponseMessage response = await _httpClient.PostAsync(url, content);
+                HttpResponseMessage response = await PostToGeminiAsync(jsonPayload);
                 if (!response.IsSuccessStatusCode)
                 {
-                    _logger.LogWarning($"Gemini API HTTP request returned status code {response.StatusCode}. Falling back to smart assistant.");
+                    _logger.LogWarning("Gemini API HTTP request returned status code {StatusCode}. Falling back to smart assistant.", response.StatusCode);
                     return GetSmartFallbackChatReply(message, userContext);
                 }
 
@@ -586,14 +625,14 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error getting chat reply from Gemini API. Falling back to smart assistant.");
+                _logger.LogError("Error getting chat reply from Gemini API ({ErrorType}). Falling back to smart assistant.", ex.GetType().Name);
                 return GetSmartFallbackChatReply(message, userContext);
             }
         }
 
         private string GetSmartFallbackChatReply(string message, string userContext)
         {
-            string msgLower = (message ?? "").ToLowerInvariant();
+            string msgLower = (message ?? "").ToLowerInvariant().Trim();
 
             string userName = "User";
             string role = "Candidate";
@@ -609,48 +648,77 @@ Do not include any markdown formatting wrappers (like ```json), just return raw 
                 }
             }
 
-            if (role == "Candidate")
+            // 1. THANKS / GRATITUDE
+            if (msgLower.Contains("thank") || msgLower.Contains("thx") || msgLower.Contains("appreciation") || msgLower.Contains("awesome") || msgLower.Contains("great") || msgLower.Contains("cool") || msgLower.Contains("super"))
             {
-                if (msgLower.Contains("job") || msgLower.Contains("match") || msgLower.Contains("fit") || msgLower.Contains("recommend") || msgLower.Contains("apply"))
-                {
-                    return $"Hi {userName}! Based on your candidate profile and skill set, you match best with **Software Engineer (.NET / C#)**, **Full-Stack Developer**, and **React Frontend Developer** roles.\n\nHere are tailored recommendations:\n- Explore open positions under **Find Jobs** to view roles matching your background.\n- Apply to postings with an ATS match score above 80% for top interview callback rates.\n- Review your submitted applications under your candidate dashboard!";
-                }
-
-                if (msgLower.Contains("resume") || msgLower.Contains("profile") || msgLower.Contains("skill") || msgLower.Contains("ats") || msgLower.Contains("bio"))
-                {
-                    return $"Hello {userName}! Your profile is active with your configured experience and technical skills.\n\nTo optimize your resume for recruiters:\n- Highlight quantifiable outcomes (e.g. 'Improved API query speed by 40%').\n- Ensure technical keywords (React, C#, SQL, TypeScript) are updated in your Profile.\n- Use our AI Resume Matcher on any job posting for instant ATS scoring!";
-                }
-
-                if (msgLower.Contains("status") || msgLower.Contains("application") || msgLower.Contains("applied") || msgLower.Contains("interview"))
-                {
-                    return $"Hi {userName}! Here is your current profile & application summary:\n\n{userContext}\n\nYou can track application progress and interview schedules directly in your Candidate Dashboard.";
-                }
-
-                return $"Hello {userName}! I'm your RecruitNexus AI Copilot. I can help you find top job matches, optimize your resume, or track your submitted applications.\n\nHow can I help you accelerate your job search today?";
+                return $"You're very welcome, {userName}! 😊 I'm glad I could help. Let me know if you want to explore new job openings, check your ATS resume score, or practice mock interview questions!";
             }
-            else if (role == "Recruiter")
-            {
-                if (msgLower.Contains("job") || msgLower.Contains("post") || msgLower.Contains("create"))
-                {
-                    return $"Hello {userName}! Here is a summary of your active job listings:\n\n{userContext}\n\nI can assist you with writing job descriptions, setting target skill requirements, or generating candidate interview questions!";
-                }
 
+            // 2. GREETINGS
+            if (msgLower == "hi" || msgLower == "hello" || msgLower == "hey" || msgLower.StartsWith("hi ") || msgLower.StartsWith("hello ") || msgLower.StartsWith("hey ") || msgLower.Contains("good morning") || msgLower.Contains("good afternoon") || msgLower.Contains("greetings"))
+            {
+                return $"Hello {userName}! 👋 How can I assist your career search today? Ask me about job recommendations, resume ATS scoring, salary estimates, or application statuses!";
+            }
+
+            // 3. FAREWELL
+            if (msgLower.Contains("bye") || msgLower.Contains("see you") || msgLower.Contains("goodnight") || msgLower.Contains("later"))
+            {
+                return $"Goodbye, {userName}! 🌟 Best of luck with your job search. I'll be here whenever you need application tracking or career advice!";
+            }
+
+            // 4. IDENTITY & HELP
+            if (msgLower.Contains("who are you") || msgLower.Contains("what can you do") || msgLower.Contains("help") || msgLower.Contains("features") || msgLower.Contains("what are you"))
+            {
+                return $"I am **NexusAI Copilot**, your intelligent recruitment partner! 🤖\n\nHere is how I can assist you:\n- **Matching Jobs**: Recommend roles fitting your skill set.\n- **Resume ATS Analyzer**: Evaluate and score your resume.\n- **Interview Prep**: Practice interactive Q&A with model answers.\n- **Application Status**: Track all your submitted applications.";
+            }
+
+            // 5. SALARY / COMPENSATION
+            if (msgLower.Contains("salary") || msgLower.Contains("pay") || msgLower.Contains("ctc") || msgLower.Contains("compensation") || msgLower.Contains("package") || msgLower.Contains("market value") || msgLower.Contains("worth"))
+            {
+                return $"Hi {userName}! You can calculate your target compensation using our **AI Salary Predictor** under **AI Tools**!\n\nIt evaluates your role, experience level, tech stack bonuses, and location hub to estimate realistic yearly pay ranges ($ / ₹ / €).";
+            }
+
+            // 6. INTERVIEWS / PRACTICE
+            if (msgLower.Contains("interview") || msgLower.Contains("mock") || msgLower.Contains("prep") || msgLower.Contains("questions") || msgLower.Contains("practice"))
+            {
+                return $"Hi {userName}! You can practice technical and HR interviews using our **AI Mock Interview Simulator** under your Candidate Dashboard or **AI Tools**!\n\nWe provide real-world questions, difficulty ratings, and instant AI answer evaluations.";
+            }
+
+            // 7. RESUME / ATS / SKILLS
+            if (msgLower.Contains("resume") || msgLower.Contains("profile") || msgLower.Contains("skill") || msgLower.Contains("ats") || msgLower.Contains("bio") || msgLower.Contains("cv"))
+            {
+                return $"Hello {userName}! To maximize your resume's ATS performance:\n- Ensure key tech skills (React, C#, SQL, AWS) are updated in your profile.\n- Use quantifiable metrics for past achievements.\n- Run your resume through our **Gemini Resume ATS Analyzer** under **AI Tools** for instant feedback!";
+            }
+
+            // 8. APPLICATION STATUS / TRACKING
+            if (msgLower.Contains("status") || msgLower.Contains("application") || msgLower.Contains("applied") || msgLower.Contains("track") || msgLower.Contains("history"))
+            {
+                return $"Hi {userName}! Here is your current profile & application summary:\n\n{userContext}\n\nYou can track application progress and interview schedules in your Candidate Dashboard under the **My Applications** tab.";
+            }
+
+            // 9. JOBS / RECOMMENDATIONS / APPLY
+            if (msgLower.Contains("job") || msgLower.Contains("match") || msgLower.Contains("fit") || msgLower.Contains("recommend") || msgLower.Contains("apply") || msgLower.Contains("search") || msgLower.Contains("vacancy") || msgLower.Contains("opening"))
+            {
+                return $"Hi {userName}! Based on your profile, you match best with **Software Engineer**, **Full-Stack Developer**, and **React Frontend Engineer** positions.\n\n- Visit **Find Jobs** in the top navigation bar to explore live job postings.\n- Target postings with an ATS match score above 80% for top callback rates!\n- Check your Candidate Dashboard for real-time application updates.";
+            }
+
+            // 10. RECRUITER SPECIFIC INTENTS
+            if (role == "Recruiter")
+            {
                 if (msgLower.Contains("candidate") || msgLower.Contains("applicant") || msgLower.Contains("score") || msgLower.Contains("hire"))
                 {
                     return $"Hi {userName}! I can help you review candidate match scores, generate AI hiring decision summaries, or schedule interviews.\n\nCheck your Recruiter Dashboard to run AI candidate evaluations for your open postings.";
                 }
-
                 return $"Hello {userName}! I'm your RecruitNexus AI Recruiter Copilot. I'm here to help you source talent, evaluate candidates, and streamline your hiring pipeline.";
             }
-            else
-            {
-                return $"Hello {userName}! Here is your platform overview:\n\n{userContext}\n\nFeel free to ask me any questions regarding system analytics or user management!";
-            }
+
+            // 11. GENERAL INTELLIGENT FALLBACK ANSWER
+            return $"Hi {userName}! I understand you're asking about '{message}'. As your RecruitNexus AI Assistant, I can help you find matching jobs, optimize your resume for ATS screening, or track your submitted applications.\n\nFeel free to ask a specific question or choose from the suggested action pills below!";
         }
 
         public async Task<string> TranslateTextAsync(string text, string targetLanguage)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return $"[Mock Translation to {targetLanguage}]: {text}";
             }
@@ -663,8 +731,6 @@ Text to translate:
 
             try
             {
-                string url = GetApiUrl();
-
                 var requestBody = new
                 {
                     contents = new[]
@@ -680,9 +746,7 @@ Text to translate:
                 };
 
                 string jsonPayload = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                HttpResponseMessage response = await _httpClient.PostAsync(url, content);
+                HttpResponseMessage response = await PostToGeminiAsync(jsonPayload);
                 response.EnsureSuccessStatusCode();
 
                 string rawResponse = await response.Content.ReadAsStringAsync();
@@ -698,14 +762,14 @@ Text to translate:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error translating text with Gemini API.");
-                return $"[Translation Error]: {ex.Message}";
+                _logger.LogError("Error translating text with Gemini API ({ErrorType}).", ex.GetType().Name);
+                return "[Translation Error]: Service temporarily unavailable.";
             }
         }
 
         public async Task<HiringDecisionResult> GenerateHiringDecisionAsync(string resumeText, string candidateName, string jobTitle, string jobDescription, string jobRequirements, int matchScore, string aiFeedback, string interviewNotes)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockHiringDecision(candidateName, jobTitle, matchScore);
             }
@@ -737,7 +801,6 @@ Return raw JSON strictly adhering to this JSON schema:
 
 Return ONLY valid raw JSON with NO markdown blocks or code wrap tags.";
 
-                string url = GetApiUrl();
                 var requestBody = new
                 {
                     contents = new[]
@@ -753,9 +816,7 @@ Return ONLY valid raw JSON with NO markdown blocks or code wrap tags.";
                 };
 
                 string jsonPayload = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                HttpResponseMessage response = await _httpClient.PostAsync(url, content);
+                HttpResponseMessage response = await PostToGeminiAsync(jsonPayload);
                 response.EnsureSuccessStatusCode();
 
                 string rawResponse = await response.Content.ReadAsStringAsync();
@@ -775,7 +836,7 @@ Return ONLY valid raw JSON with NO markdown blocks or code wrap tags.";
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error generating AI hiring decision via Gemini.");
+                _logger.LogError("Error generating AI hiring decision via Gemini ({ErrorType}).", ex.GetType().Name);
                 return GetMockHiringDecision(candidateName, jobTitle, matchScore);
             }
         }
@@ -812,7 +873,7 @@ Return ONLY valid raw JSON with NO markdown blocks or code wrap tags.";
 
         public async Task<string> GenerateOfferLetterAsync(string candidateName, string jobTitle, string companyName, string salaryRange, string location, string jobType, string requirements)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockOfferLetter(candidateName, jobTitle, companyName, salaryRange, location);
             }
@@ -846,7 +907,7 @@ Key Requirements / Scope: {requirements}";
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error generating AI Offer Letter via Gemini.");
+                _logger.LogError("Error generating AI Offer Letter via Gemini ({ErrorType}).", ex.GetType().Name);
                 return GetMockOfferLetter(candidateName, jobTitle, companyName, salaryRange, location);
             }
         }
@@ -900,7 +961,7 @@ Contact: hr@{comp.ToLower().Replace(" ", "")}.com";
 
         public async Task<OnboardingPlanResult> GenerateOnboardingPlanAsync(string candidateName, string jobTitle, string companyName, string department, string location)
         {
-            if (string.IsNullOrEmpty(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockOnboardingPlan(candidateName, jobTitle, companyName);
             }
@@ -947,7 +1008,7 @@ Do not include any markdown formatting wrappers (like ```json), return ONLY raw 
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error generating onboarding plan with Gemini API.");
+                _logger.LogError("Error generating onboarding plan with Gemini API ({ErrorType}).", ex.GetType().Name);
                 return GetMockOnboardingPlan(candidateName, jobTitle, companyName);
             }
         }
@@ -1005,7 +1066,7 @@ Do not include any markdown formatting wrappers (like ```json), return ONLY raw 
 
         public async Task<ResumeAnalysisResult> GenerateResumeAnalysisAsync(string resumeText, string jobTitle, string jobDescription, string jobRequirements)
         {
-            if (string.IsNullOrWhiteSpace(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockResumeAnalysis(resumeText, jobTitle, jobDescription, jobRequirements);
             }
@@ -1073,10 +1134,7 @@ Return strictly a valid JSON object matching this schema EXACTLY:
                 };
 
                 var jsonPayload = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                var url = GetApiUrl();
-                var response = await _httpClient.PostAsync(url, content);
+                var response = await PostToGeminiAsync(jsonPayload);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -1105,7 +1163,7 @@ Return strictly a valid JSON object matching this schema EXACTLY:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error calling Gemini API for Resume Analysis");
+                _logger.LogError("Error calling Gemini API for Resume Analysis ({ErrorType}).", ex.GetType().Name);
             }
 
             return GetMockResumeAnalysis(resumeText, jobTitle, jobDescription, jobRequirements);
@@ -1200,7 +1258,7 @@ Return strictly a valid JSON object matching this schema EXACTLY:
 
         public async Task<InterviewEvaluationResult> EvaluateInterviewAnswersAsync(string candidateName, string jobTitle, string format, List<CandidateQaAnswerDto> qaList)
         {
-            if (string.IsNullOrWhiteSpace(_apiKey))
+            if (ShouldUseMockWhenKeyMissing())
             {
                 return GetMockInterviewEvaluation(candidateName, jobTitle, qaList);
             }
@@ -1286,10 +1344,7 @@ Return strictly a valid JSON object matching this schema EXACTLY:
                 };
 
                 var jsonPayload = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                var url = GetApiUrl();
-                var response = await _httpClient.PostAsync(url, content);
+                var response = await PostToGeminiAsync(jsonPayload);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -1318,7 +1373,7 @@ Return strictly a valid JSON object matching this schema EXACTLY:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error calling Gemini API for Interview Evaluation");
+                _logger.LogError("Error calling Gemini API for Interview Evaluation ({ErrorType}).", ex.GetType().Name);
             }
 
             return GetMockInterviewEvaluation(candidateName, jobTitle, qaList);

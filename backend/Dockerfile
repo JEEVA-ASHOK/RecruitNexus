@@ -15,9 +15,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build-env /app/out .
 
-# Expose port 5000 (standard for local API dev/containers)
-ENV ASPNETCORE_URLS=http://+:5000
+# Expose default port 5000 locally and bind dynamically to Render's PORT when provided
 EXPOSE 5000
 
-# Run backend API
-ENTRYPOINT ["dotnet", "backend.dll"]
+ENTRYPOINT ["sh", "-c", "exec dotnet backend.dll --urls http://0.0.0.0:${PORT:-5000}"]

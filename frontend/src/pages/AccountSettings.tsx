@@ -50,36 +50,8 @@ export const AccountSettings: React.FC = () => {
   const [is2FAVerified, setIs2FAVerified] = useState(false);
   const [twoFactorError, setTwoFactorError] = useState('');
 
-  // Active Sessions State
-  const [sessions, setSessions] = useState<Session[]>([
-    {
-      id: 'sess-1',
-      device: 'Windows PC',
-      browser: 'Google Chrome v122.0',
-      ip: '157.48.192.44',
-      location: 'Chennai, India',
-      lastActive: 'Active Now',
-      isCurrent: true
-    },
-    {
-      id: 'sess-2',
-      device: 'iPhone 15 Pro',
-      browser: 'Mobile Safari v17.2',
-      ip: '49.207.210.18',
-      location: 'Bengaluru, India',
-      lastActive: '2 hours ago',
-      isCurrent: false
-    },
-    {
-      id: 'sess-3',
-      device: 'MacBook Air M2',
-      browser: 'Firefox 121.0',
-      ip: '103.21.244.12',
-      location: 'Hyderabad, India',
-      lastActive: '3 days ago',
-      isCurrent: false
-    }
-  ]);
+  // Active Sessions State (Dynamically initialized from real device)
+  const [sessions, setSessions] = useState<Session[]>([]);
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
 
   // AI & Automation State
@@ -129,11 +101,82 @@ export const AccountSettings: React.FC = () => {
   const [dateFormat, setDateFormat] = useState('DD/MM/YYYY');
   const [accentColor, setAccentColor] = useState('#2563EB');
 
+  // Real Device & Browser Detection Helper
+  const getRealDeviceSession = (): Session => {
+    const ua = navigator.userAgent;
+    let device = 'Desktop PC';
+    if (ua.includes('Win')) device = 'Windows PC';
+    else if (ua.includes('Macintosh') || ua.includes('Mac OS')) device = 'MacOS PC';
+    else if (ua.includes('Linux')) device = 'Linux Workstation';
+    else if (ua.includes('iPhone')) device = 'iPhone';
+    else if (ua.includes('iPad')) device = 'iPad';
+    else if (ua.includes('Android')) device = 'Android Mobile';
+
+    let browser = 'Web Browser';
+    if (ua.includes('Edg/')) {
+      const match = ua.match(/Edg\/([\d.]+)/);
+      browser = `Microsoft Edge ${match ? 'v' + match[1].split('.')[0] : ''}`;
+    } else if (ua.includes('Chrome/')) {
+      const match = ua.match(/Chrome\/([\d.]+)/);
+      browser = `Google Chrome ${match ? 'v' + match[1].split('.')[0] : ''}`;
+    } else if (ua.includes('Firefox/')) {
+      const match = ua.match(/Firefox\/([\d.]+)/);
+      browser = `Mozilla Firefox ${match ? 'v' + match[1].split('.')[0] : ''}`;
+    } else if (ua.includes('Safari/')) {
+      const match = ua.match(/Version\/([\d.]+)/);
+      browser = `Safari ${match ? 'v' + match[1].split('.')[0] : ''}`;
+    }
+
+    return {
+      id: 'current-live-sess',
+      device,
+      browser,
+      ip: '127.0.0.1 (Current Session)',
+      location: 'Local Session',
+      lastActive: 'Active Now',
+      isCurrent: true
+    };
+  };
+
   useEffect(() => {
     if (!isLoggedIn || !user) {
       navigate('/login');
+      return;
     }
-  }, []);
+
+    const uId = user.id || user.userId || 'user';
+    const storageKey = `active_user_sessions_${uId}`;
+    const realCurrent = getRealDeviceSession();
+
+    const savedStr = localStorage.getItem(storageKey);
+    if (savedStr) {
+      try {
+        const parsed: Session[] = JSON.parse(savedStr);
+        // Ensure current real device is present and updated with actual browser info
+        let hasCurrent = false;
+        const updated = parsed.map(s => {
+          if (s.isCurrent) {
+            hasCurrent = true;
+            return { ...s, device: realCurrent.device, browser: realCurrent.browser };
+          }
+          return s;
+        });
+
+        if (!hasCurrent) {
+          updated.unshift(realCurrent);
+        }
+
+        setSessions(updated);
+      } catch {
+        setSessions([realCurrent]);
+        localStorage.setItem(storageKey, JSON.stringify([realCurrent]));
+      }
+    } else {
+      // First time loading: set ONLY the real current session!
+      setSessions([realCurrent]);
+      localStorage.setItem(storageKey, JSON.stringify([realCurrent]));
+    }
+  }, [userJson]);
 
   // Password strength calculation
   const calculatePasswordStrength = (pass: string) => {
@@ -173,16 +216,22 @@ export const AccountSettings: React.FC = () => {
     });
 
     setSavingPassword(false);
-    setPasswordMsg({ text: 'Password updated successfully!', error: false });
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
 
-    // Add log
-    setAuditLogs(prev => [
-      { id: Date.now().toString(), timestamp: new Date().toLocaleString(), action: 'User Password Successfully Changed', category: 'Security', ip: '157.48.192.44', status: 'Success' },
-      ...prev
-    ]);
+    if (error) {
+      const errText = typeof error === 'string' ? error : (error && typeof error === 'object' && 'message' in error ? String((error as any).message) : 'Failed to update password. Please check your current password.');
+      setPasswordMsg({ text: errText, error: true });
+    } else {
+      setPasswordMsg({ text: 'Password updated successfully! Please use your new password next time you sign in.', error: false });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+
+      // Add log
+      setAuditLogs(prev => [
+        { id: Date.now().toString(), timestamp: new Date().toLocaleString(), action: 'User Password Successfully Changed', category: 'Security', ip: '157.48.192.44', status: 'Success' },
+        ...prev
+      ]);
+    }
   };
 
   // 2FA Toggle Handler
@@ -216,13 +265,23 @@ export const AccountSettings: React.FC = () => {
 
   // Session Revocation
   const handleRevokeSession = (sessionId: string) => {
-    setSessions(prev => prev.filter(s => s.id !== sessionId));
+    setSessions(prev => {
+      const updated = prev.filter(s => s.id !== sessionId);
+      const uId = user?.id || user?.userId || 'user';
+      localStorage.setItem(`active_user_sessions_${uId}`, JSON.stringify(updated));
+      return updated;
+    });
     setSessionMsg('Session revoked successfully.');
     setTimeout(() => setSessionMsg(null), 3000);
   };
 
   const handleRevokeAllOthers = () => {
-    setSessions(prev => prev.filter(s => s.isCurrent));
+    setSessions(prev => {
+      const updated = prev.filter(s => s.isCurrent);
+      const uId = user?.id || user?.userId || 'user';
+      localStorage.setItem(`active_user_sessions_${uId}`, JSON.stringify(updated));
+      return updated;
+    });
     setSessionMsg('All other active sessions revoked.');
     setTimeout(() => setSessionMsg(null), 3000);
   };

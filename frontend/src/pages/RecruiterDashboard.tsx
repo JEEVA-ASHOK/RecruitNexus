@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest, API_BASE_URL } from '../api';
+import { apiRequest, apiFetchBlob } from '../api';
 import { Plus, Briefcase, FileText, Calendar, Send, ShieldAlert, CheckCircle2, User, Award, Clock, X, Eye, BarChart3, Users, TrendingUp } from 'lucide-react';
 import { Translate } from '../components/Translate';
 import { t } from '../i18n';
@@ -151,8 +151,130 @@ export const RecruiterDashboard: React.FC = () => {
   const [editCompanyAbout, setEditCompanyAbout] = useState('');
   const [savingCompany, setSavingCompany] = useState(false);
 
-  // Resume Preview state
+  // Resume Preview & Download state
   const [previewingResume, setPreviewingResume] = useState<string | null>(null);
+  const [resumeBlobUrl, setResumeBlobUrl] = useState<string | null>(null);
+  const [loadingResumePreview, setLoadingResumePreview] = useState(false);
+  const [resumePreviewError, setResumePreviewError] = useState<string | null>(null);
+  const [downloadingResume, setDownloadingResume] = useState(false);
+  const [resumeDownloadError, setResumeDownloadError] = useState<string | null>(null);
+  const resumePreviewUrlRef = useRef<string | null>(null);
+  const resumePreviewAbortRef = useRef<AbortController | null>(null);
+  const resumePreviewReqIdRef = useRef(0);
+
+  const getCleanResumeFilename = (fileName: string) =>
+    fileName.includes('_') ? fileName.substring(fileName.indexOf('_') + 1) : fileName;
+
+  const isPdfResume = (fileName: string, contentType?: string | null) =>
+    fileName.toLowerCase().endsWith('.pdf') || Boolean(contentType && contentType.toLowerCase().includes('application/pdf'));
+
+  const revokeResumePreviewUrl = useCallback(() => {
+    if (resumePreviewUrlRef.current) {
+      URL.revokeObjectURL(resumePreviewUrlRef.current);
+      resumePreviewUrlRef.current = null;
+    }
+    setResumeBlobUrl(null);
+  }, []);
+
+  const closeResumePreviewModal = useCallback(() => {
+    resumePreviewReqIdRef.current += 1;
+    if (resumePreviewAbortRef.current) {
+      resumePreviewAbortRef.current.abort();
+      resumePreviewAbortRef.current = null;
+    }
+    revokeResumePreviewUrl();
+    setPreviewingResume(null);
+    setLoadingResumePreview(false);
+    setResumePreviewError(null);
+    setResumeDownloadError(null);
+  }, [revokeResumePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (resumePreviewAbortRef.current) {
+        resumePreviewAbortRef.current.abort();
+        resumePreviewAbortRef.current = null;
+      }
+      if (resumePreviewUrlRef.current) {
+        URL.revokeObjectURL(resumePreviewUrlRef.current);
+        resumePreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleOpenResumePreview = async (fileName: string) => {
+    const trimmed = fileName?.trim();
+    if (!trimmed) return;
+
+    const reqId = ++resumePreviewReqIdRef.current;
+    if (resumePreviewAbortRef.current) {
+      resumePreviewAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    resumePreviewAbortRef.current = controller;
+
+    revokeResumePreviewUrl();
+    setPreviewingResume(trimmed);
+    setResumePreviewError(null);
+    setResumeDownloadError(null);
+    setLoadingResumePreview(true);
+
+    const { blob, contentType, error } = await apiFetchBlob(
+      `/applications/resume/${encodeURIComponent(trimmed)}`,
+      controller.signal
+    );
+
+    if (reqId !== resumePreviewReqIdRef.current || controller.signal.aborted) {
+      return;
+    }
+
+    setLoadingResumePreview(false);
+
+    if (error || !blob) {
+      setResumePreviewError(error || 'Unable to load resume preview.');
+      return;
+    }
+
+    if (!isPdfResume(trimmed, contentType)) {
+      return;
+    }
+
+    const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+    const objectUrl = URL.createObjectURL(pdfBlob);
+    resumePreviewUrlRef.current = objectUrl;
+    setResumeBlobUrl(objectUrl);
+  };
+
+  const handleDownloadResume = async (fileName: string) => {
+    const trimmed = fileName?.trim();
+    if (!trimmed) return;
+
+    setDownloadingResume(true);
+    setResumeDownloadError(null);
+
+    const { blob, error } = await apiFetchBlob(
+      `/applications/resume/${encodeURIComponent(trimmed)}?download=true`
+    );
+
+    setDownloadingResume(false);
+
+    if (error || !blob) {
+      setResumeDownloadError(error || 'Failed to download resume file.');
+      return;
+    }
+
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = getCleanResumeFilename(trimmed);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => {
+      URL.revokeObjectURL(blobUrl);
+    }, 1000);
+  };
 
   // Offer Letter Generation state
   const [generatingOfferApp, setGeneratingOfferApp] = useState<any | null>(null);
@@ -1604,6 +1726,17 @@ export const RecruiterDashboard: React.FC = () => {
                             </td>
                             <td style={{ ...styles.td, textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                                {app.resumePath && app.resumePath.trim() !== '' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenResumePreview(app.resumePath)}
+                                    className="btn-secondary"
+                                    style={{ padding: '4px 8px', fontSize: '0.78rem', color: '#059669', borderColor: '#059669' }}
+                                    title="Preview & Download Resume"
+                                  >
+                                    📄 Resume
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleViewAtsAnalysis(app)}
@@ -3060,41 +3193,78 @@ export const RecruiterDashboard: React.FC = () => {
           <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '800px', width: '90%', height: '85vh', display: 'flex', flexDirection: 'column', padding: '24px' }}>
             <div style={{ ...styles.modalHeader, flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <span style={styles.modalLabel}>Resume PDF Viewer</span>
+                <span style={styles.modalLabel}>Resume Viewer</span>
                 <h3 style={{ ...styles.modalTitle, margin: 0 }} className="text-gradient">
-                  {previewingResume.includes('_') ? previewingResume.substring(previewingResume.indexOf('_') + 1) : previewingResume}
+                  {getCleanResumeFilename(previewingResume)}
                 </h3>
               </div>
               <button 
+                type="button"
                 style={styles.closeBtn} 
-                onClick={() => setPreviewingResume(null)}
+                onClick={closeResumePreviewModal}
               >
                 <X size={20} />
               </button>
             </div>
             
-            {/* The PDF Preview Iframe Frame */}
-            <div style={{ flex: 1, background: 'rgba(0,0,0,0.3)', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.06)' }}>
-              <iframe
-                src={`${API_BASE_URL}/applications/resume/${previewingResume}`}
-                title="Resume Preview"
-                style={{ width: '100%', height: '100%', border: 'none' }}
-              />
+            {/* Authenticated Preview Frame / Status Area */}
+            <div style={{ flex: 1, background: 'rgba(0,0,0,0.04)', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(0,0,0,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {loadingResumePreview ? (
+                <div style={{ textAlign: 'center', padding: '32px', color: '#4B5563' }}>
+                  <p style={{ margin: 0, fontWeight: 600 }}>Loading authenticated resume preview...</p>
+                </div>
+              ) : resumePreviewError ? (
+                <div style={{ textAlign: 'center', padding: '32px', maxWidth: '460px' }}>
+                  <p style={{ color: '#DC2626', fontWeight: 700, marginBottom: '8px' }}>Unable to preview resume</p>
+                  <p style={{ color: '#4B5563', fontSize: '0.9rem', margin: 0 }}>{resumePreviewError}</p>
+                </div>
+              ) : !isPdfResume(previewingResume) ? (
+                <div style={{ textAlign: 'center', padding: '32px', maxWidth: '480px' }}>
+                  <FileText size={40} color="#2563EB" style={{ marginBottom: '12px' }} />
+                  <p style={{ color: '#111827', fontWeight: 700, marginBottom: '6px' }}>
+                    Inline preview is only available for PDF resumes
+                  </p>
+                  <p style={{ color: '#4B5563', fontSize: '0.88rem', marginBottom: '16px' }}>
+                    This file (<strong>{getCleanResumeFilename(previewingResume)}</strong>) cannot be rendered inline in the browser viewer. Use the download button to open it securely.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadResume(previewingResume)}
+                    className="btn-primary"
+                    disabled={downloadingResume}
+                    style={{ padding: '8px 18px', fontSize: '0.85rem' }}
+                  >
+                    {downloadingResume ? 'Downloading...' : 'Download Resume'}
+                  </button>
+                </div>
+              ) : resumeBlobUrl ? (
+                <iframe
+                  src={resumeBlobUrl}
+                  title="Resume Preview"
+                  style={{ width: '100%', height: '100%', border: 'none' }}
+                />
+              ) : null}
             </div>
 
+            {resumeDownloadError && (
+              <div style={{ marginTop: '12px', padding: '8px 12px', borderRadius: '6px', background: '#FEE2E2', border: '1px solid #FCA5A5', color: '#991B1B', fontSize: '0.85rem' }}>
+                {resumeDownloadError}
+              </div>
+            )}
+
             <div style={{ flexShrink: 0, marginTop: '16px', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-              <a
-                href={`${API_BASE_URL}/applications/resume/${previewingResume}?download=true`}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => handleDownloadResume(previewingResume)}
+                disabled={downloadingResume || loadingResumePreview}
                 className="btn-primary"
-                style={{ padding: '8px 16px', fontSize: '0.85rem', textDecoration: 'none' }}
+                style={{ padding: '8px 16px', fontSize: '0.85rem' }}
               >
-                Download File
-              </a>
+                {downloadingResume ? 'Downloading...' : 'Download File'}
+              </button>
               <button 
                 type="button"
-                onClick={() => setPreviewingResume(null)} 
+                onClick={closeResumePreviewModal} 
                 className="btn-secondary"
                 style={{ padding: '8px 16px', fontSize: '0.85rem' }}
               >

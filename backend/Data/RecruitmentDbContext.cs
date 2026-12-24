@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 using backend.Models;
 
 namespace backend.Data
@@ -20,6 +21,12 @@ namespace backend.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            if (Database.IsMySql())
+            {
+                modelBuilder.HasCharSet("utf8mb4", DelegationModes.ApplyToAll);
+                MySqlModelBuilderExtensions.UseCollation(modelBuilder, "utf8mb4_general_ci", DelegationModes.ApplyToAll);
+            }
 
             // User - Profile (1:1)
             modelBuilder.Entity<User>()
@@ -102,6 +109,9 @@ namespace backend.Data
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email)
                 .IsUnique();
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.PasswordResetToken);
         }
     }
 }

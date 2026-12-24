@@ -11,7 +11,6 @@ using backend.Data;
 using backend.Models;
 using backend.DTOs;
 using backend.Services;
-using UglyToad.PdfPig;
 
 namespace backend.Controllers
 {
@@ -22,13 +21,23 @@ namespace backend.Controllers
         private readonly RecruitmentDbContext _context;
         private readonly IGeminiService _geminiService;
         private readonly IEmailService _emailService;
+        private readonly IFileStorageService _fileStorage;
+        private readonly IResumeTextExtractor _resumeTextExtractor;
         private readonly ILogger<ApplicationsController> _logger;
 
-        public ApplicationsController(RecruitmentDbContext context, IGeminiService geminiService, IEmailService emailService, ILogger<ApplicationsController> logger)
+        public ApplicationsController(
+            RecruitmentDbContext context,
+            IGeminiService geminiService,
+            IEmailService emailService,
+            IFileStorageService fileStorage,
+            IResumeTextExtractor resumeTextExtractor,
+            ILogger<ApplicationsController> logger)
         {
             _context = context;
             _geminiService = geminiService;
             _emailService = emailService;
+            _fileStorage = fileStorage;
+            _resumeTextExtractor = resumeTextExtractor;
             _logger = logger;
         }
 
@@ -56,7 +65,7 @@ namespace backend.Controllers
             {
                 var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
                 var recruiterCompanyId = recruiter?.CompanyId;
-                query = query.Where(a => a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId));
+                query = query.Where(a => (recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId);
             }
 
             query = query.OrderByDescending(a => a.AppliedAt).ThenByDescending(a => a.Id);
@@ -116,15 +125,19 @@ namespace backend.Controllers
 
             if (application == null) return NotFound(new { message = "Application not found." });
 
-            // Check permissions
-            if (role == "Candidate" && application.CandidateId != userId.Value) return Forbid();
-            if (role == "Recruiter")
+            // Check permissions (return uniform 404 to prevent cross-tenant ID enumeration)
+            if (role == "Candidate" && application.CandidateId != userId.Value) return NotFound(new { message = "Application not found." });
+            if (role == "Recruiter" && !User.IsInRole("Admin"))
             {
                 var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
-                if (application.CompanyId != recruiter?.CompanyId && application.Job!.RecruiterId != userId.Value)
+                if (!IsRecruiterAuthorizedForApplication(application, recruiter?.CompanyId, userId.Value))
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Application not found." });
                 }
+            }
+            else if (role != "Candidate" && !User.IsInRole("Admin"))
+            {
+                return NotFound(new { message = "Application not found." });
             }
 
             var dto = new ApplicationDto
@@ -175,8 +188,8 @@ namespace backend.Controllers
                 return BadRequest(new { message = "Please upload a resume in your profile before applying." });
             }
 
-            // Read resume text for AI matching
-            string resumeText = await GetResumeTextAsync(profile.ResumePath);
+            // Read resume text for AI matching via unified extractor
+            string resumeText = await _resumeTextExtractor.TryExtractFromStorageAsync(profile.ResumePath, HttpContext.RequestAborted);
             int score = 0;
             string feedback = "No usable resume text available for AI evaluation.";
 
@@ -300,13 +313,13 @@ namespace backend.Controllers
 
             if (application == null) return NotFound(new { message = "Application not found." });
 
-            // Only recruiter belonging to the job's company can update status (unless Admin)
+            // Only recruiter belonging to the job's company or owning the job can update status (unless Admin)
             if (!User.IsInRole("Admin"))
             {
                 var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
-                if (application.CompanyId != recruiter?.CompanyId && application.Job!.RecruiterId != userId.Value)
+                if (!IsRecruiterAuthorizedForApplication(application, recruiter?.CompanyId, userId.Value))
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Application not found." });
                 }
             }
 
@@ -358,23 +371,24 @@ namespace backend.Controllers
                 return BadRequest(new { message = "File name is required." });
             }
 
-            // Path Traversal Protection: Sanitize input filename
+            // Path Traversal & Token Validation: Reject path separators, traversal, and invalid extensions
             string cleanFileName = Path.GetFileName(fileName);
             if (string.IsNullOrWhiteSpace(cleanFileName) || cleanFileName != fileName || fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
             {
                 return BadRequest(new { message = "Invalid file name requested." });
             }
 
-            var uploadsDir = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "uploads"));
-            var filePath = Path.GetFullPath(Path.Combine(uploadsDir, cleanFileName));
-
-            // Enforce that resolved path remains strictly inside the intended uploads directory
-            if (!filePath.StartsWith(uploadsDir, StringComparison.OrdinalIgnoreCase))
+            string cleanToken;
+            try
             {
-                return BadRequest(new { message = "Invalid file path requested." });
+                cleanToken = StorageTokenHelper.ValidateToken(StorageCategory.Resume, cleanFileName);
+            }
+            catch (InvalidStorageTokenException)
+            {
+                return BadRequest(new { message = "Invalid file name requested." });
             }
 
-            // Authorization logic: Candidate, Recruiter, Admin scoping (Evaluated before physical file existence check)
+            // Authorization logic: Candidate, Recruiter, Admin scoping (Evaluated before storage lookup)
             var userId = GetUserId();
             if (!userId.HasValue) return Unauthorized(new { message = "Session expired or invalid user context." });
             var role = GetUserRole();
@@ -383,9 +397,9 @@ namespace backend.Controllers
             {
                 // Candidates may access only their own resume (profile resume or any submitted application resume)
                 var profile = await _context.Profiles.FirstOrDefaultAsync(p => p.UserId == userId.Value);
-                bool isOwnProfileResume = profile != null && !string.IsNullOrEmpty(profile.ResumePath) && profile.ResumePath.Equals(cleanFileName, StringComparison.OrdinalIgnoreCase);
+                bool isOwnProfileResume = profile != null && !string.IsNullOrEmpty(profile.ResumePath) && profile.ResumePath.Equals(cleanToken, StringComparison.OrdinalIgnoreCase);
 
-                bool isOwnAppResume = await _context.Applications.AnyAsync(a => a.CandidateId == userId.Value && a.ResumePath == cleanFileName);
+                bool isOwnAppResume = await _context.Applications.AnyAsync(a => a.CandidateId == userId.Value && a.ResumePath == cleanToken);
 
                 if (!isOwnProfileResume && !isOwnAppResume)
                 {
@@ -399,7 +413,7 @@ namespace backend.Controllers
                 int? recruiterCompanyId = recruiter?.CompanyId;
 
                 bool isAuthorizedApplicant = await _context.Applications.AnyAsync(a =>
-                    (a.ResumePath == cleanFileName || (a.Candidate != null && a.Candidate.Profile != null && a.Candidate.Profile.ResumePath == cleanFileName)) &&
+                    (a.ResumePath == cleanToken || (a.Candidate != null && a.Candidate.Profile != null && a.Candidate.Profile.ResumePath == cleanToken)) &&
                     ((recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || (a.Job != null && a.Job.RecruiterId == userId.Value))
                 );
 
@@ -413,53 +427,31 @@ namespace backend.Controllers
                 return Forbid();
             }
 
-            // Check physical file existence
-            if (!System.IO.File.Exists(filePath))
+            StorageDownloadResult? storedFile;
+            try
+            {
+                storedFile = await _fileStorage.OpenReadAsync(StorageCategory.Resume, cleanToken, HttpContext.RequestAborted);
+            }
+            catch (StorageNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "Object storage service is not configured." });
+            }
+
+            if (storedFile == null)
             {
                 return NotFound(new { message = "Resume file not found." });
             }
 
-            var mimeType = cleanFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "text/plain";
+            HttpContext.Response.RegisterForDispose(storedFile);
+
+            var mimeType = StorageTokenHelper.GetMimeType(StorageCategory.Resume, cleanToken);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
             if (download)
             {
-                return PhysicalFile(filePath, mimeType, cleanFileName);
+                return File(storedFile.Content, mimeType, cleanToken);
             }
             Response.Headers.Append("Content-Disposition", "inline");
-            return PhysicalFile(filePath, mimeType);
-        }
-
-        private async Task<string> GetResumeTextAsync(string resumePath)
-        {
-            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "uploads", resumePath);
-            if (!System.IO.File.Exists(filePath)) return string.Empty;
-
-            string extension = Path.GetExtension(filePath).ToLower();
-            if (extension == ".pdf")
-            {
-                try
-                {
-                    using (var pdfStream = System.IO.File.OpenRead(filePath))
-                    {
-                        using (var document = PdfDocument.Open(pdfStream))
-                        {
-                            var textBuilder = new StringBuilder();
-                            foreach (var page in document.GetPages())
-                            {
-                                textBuilder.AppendLine(page.Text);
-                            }
-                            return textBuilder.ToString();
-                        }
-                    }
-                }
-                catch
-                {
-                    return string.Empty;
-                }
-            }
-            else
-            {
-                return await System.IO.File.ReadAllTextAsync(filePath);
-            }
+            return File(storedFile.Content, mimeType);
         }
 
         [HttpPut("{id}/notes")]
@@ -468,15 +460,17 @@ namespace backend.Controllers
         {
             var recruiterId = GetUserId();
             if (!recruiterId.HasValue) return Unauthorized(new { message = "Session expired or invalid user context." });
-            var application = await _context.Applications.FirstOrDefaultAsync(a => a.Id == id);
+            var application = await _context.Applications
+                .Include(a => a.Job)
+                .FirstOrDefaultAsync(a => a.Id == id);
             if (application == null) return NotFound(new { message = "Application not found." });
 
             if (!User.IsInRole("Admin"))
             {
-                var recruiter = await _context.Users.FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
-                if (application.CompanyId != recruiter?.CompanyId)
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
+                if (!IsRecruiterAuthorizedForApplication(application, recruiter?.CompanyId, recruiterId.Value))
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Application not found." });
                 }
             }
 
@@ -496,10 +490,10 @@ namespace backend.Controllers
 
             if (!User.IsInRole("Admin"))
             {
-                var recruiter = await _context.Users.FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
-                if (application.CompanyId != recruiter?.CompanyId && application.Job!.RecruiterId != recruiterId.Value)
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
+                if (!IsRecruiterAuthorizedForApplication(application, recruiter?.CompanyId, recruiterId.Value))
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Application not found." });
                 }
             }
 
@@ -547,7 +541,7 @@ namespace backend.Controllers
 
             if (application.CandidateId != candidateId.Value)
             {
-                return Forbid();
+                return NotFound(new { message = "Application not found." });
             }
 
             if (string.IsNullOrEmpty(application.OfferLetterContent) || application.OfferStatus != "Pending")
@@ -643,13 +637,25 @@ namespace backend.Controllers
                 return NotFound(new { message = "Application not found." });
             }
 
-            // Authorization Check: Candidates can only analyze their own applications
+            // Authorization Check: Candidates can only analyze their own applications; Recruiters only their company/job applications
             if (role == "Candidate" && application.CandidateId != userId.Value)
             {
-                return Forbid();
+                return NotFound(new { message = "Application not found." });
+            }
+            if (role == "Recruiter" && !User.IsInRole("Admin"))
+            {
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
+                if (!IsRecruiterAuthorizedForApplication(application, recruiter?.CompanyId, userId.Value))
+                {
+                    return NotFound(new { message = "Application not found." });
+                }
+            }
+            else if (role != "Candidate" && !User.IsInRole("Admin"))
+            {
+                return NotFound(new { message = "Application not found." });
             }
 
-            string resumeText = await GetResumeTextAsync(application.ResumePath);
+            string resumeText = await _resumeTextExtractor.TryExtractFromStorageAsync(application.ResumePath, HttpContext.RequestAborted);
             if (string.IsNullOrWhiteSpace(resumeText))
             {
                 resumeText = $"Candidate Name: {application.Candidate?.FullName}. Skills: React, C#, SQL, ASP.NET Core, TypeScript. Experience: 3+ years in full stack development.";
@@ -667,6 +673,15 @@ namespace backend.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(analysis);
+        }
+
+        private static bool IsRecruiterAuthorizedForApplication(Application application, int? recruiterCompanyId, int recruiterUserId)
+        {
+            bool sameCompany = recruiterCompanyId.HasValue &&
+                               (application.CompanyId == recruiterCompanyId.Value ||
+                                application.Job?.CompanyId == recruiterCompanyId.Value);
+            bool ownsJob = application.Job != null && application.Job.RecruiterId == recruiterUserId;
+            return sameCompany || ownsJob;
         }
 
         private int? GetUserId()

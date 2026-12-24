@@ -7,12 +7,12 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Models;
 using backend.DTOs;
 using backend.Services;
-using UglyToad.PdfPig;
 
 namespace backend.Controllers
 {
@@ -23,12 +23,18 @@ namespace backend.Controllers
         private readonly RecruitmentDbContext _context;
         private readonly IGeminiService _geminiService;
         private readonly IEmailService _emailService;
+        private readonly IResumeTextExtractor _resumeTextExtractor;
 
-        public InterviewsController(RecruitmentDbContext context, IGeminiService geminiService, IEmailService emailService)
+        public InterviewsController(
+            RecruitmentDbContext context,
+            IGeminiService geminiService,
+            IEmailService emailService,
+            IResumeTextExtractor resumeTextExtractor)
         {
             _context = context;
             _geminiService = geminiService;
             _emailService = emailService;
+            _resumeTextExtractor = resumeTextExtractor;
         }
 
         [HttpGet]
@@ -89,7 +95,7 @@ namespace backend.Controllers
                     .ThenInclude(a => a!.Job)
                     .Include(i => i.Application!.Candidate)
                     .Include(i => i.Interviewer)
-                    .Where(i => i.InterviewerId == userId.Value || (recruiterCompanyId != null && i.Application!.CompanyId == recruiterCompanyId) || role == "Admin")
+                    .Where(i => i.InterviewerId == userId.Value || i.Application!.Job!.RecruiterId == userId.Value || (recruiterCompanyId != null && i.Application!.CompanyId == recruiterCompanyId) || role == "Admin")
                     .OrderByDescending(i => i.InterviewDate)
                     .Select(i => new InterviewDto
                     {
@@ -140,16 +146,9 @@ namespace backend.Controllers
                 .Include(i => i.Interviewer)
                 .FirstOrDefaultAsync(i => i.Id == id);
 
-            if (interview == null) return NotFound(new { message = "Interview not found." });
-
-            if (role == "Candidate" && interview.Application!.CandidateId != userId.Value) return Forbid();
-            if (role == "Recruiter")
+            if (interview == null || !await IsAuthorizedForInterviewAsync(interview, userId.Value, role))
             {
-                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
-                if (interview.Application!.CompanyId != recruiter?.CompanyId && interview.InterviewerId != userId.Value && !User.IsInRole("Admin"))
-                {
-                    return Forbid();
-                }
+                return NotFound(new { message = "Interview not found." });
             }
 
             var dto = new InterviewDto
@@ -195,20 +194,24 @@ namespace backend.Controllers
                 .Include(a => a.Candidate)
                 .FirstOrDefaultAsync(a => a.Id == request.ApplicationId);
 
-            if (application == null) return NotFound(new { message = "Application not found." });
+            if (application == null || application.Job == null) return NotFound(new { message = "Application not found." });
 
-            // Check if user belongs to the job's company (unless Admin)
+            // Check if user belongs to the job's company or owns the job (unless Admin)
             if (!User.IsInRole("Admin"))
             {
-                var recruiter = await _context.Users.FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
-                if (application.Job!.CompanyId != recruiter?.CompanyId && application.Job!.RecruiterId != recruiterId.Value)
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
+                bool sameCompany = recruiter?.CompanyId != null &&
+                                   (application.Job.CompanyId == recruiter.CompanyId ||
+                                    application.CompanyId == recruiter.CompanyId);
+                bool ownsJob = application.Job.RecruiterId == recruiterId.Value;
+                if (!sameCompany && !ownsJob)
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Application not found." });
                 }
             }
 
             // Generate AI tailored interview questions using Gemini
-            string resumeText = GetResumeText(application.ResumePath);
+            string resumeText = await _resumeTextExtractor.TryExtractFromStorageAsync(application.ResumePath, HttpContext.RequestAborted);
             string aiQuestionsJson = "[]";
 
             if (!string.IsNullOrEmpty(resumeText))
@@ -318,7 +321,7 @@ namespace backend.Controllers
 
             if (interview.InterviewerId != recruiterId.Value && !User.IsInRole("Admin"))
             {
-                return Forbid();
+                return NotFound(new { message = "Interview not found." });
             }
 
             interview.Status = request.Status;
@@ -340,9 +343,9 @@ namespace backend.Controllers
             if (interview == null) return NotFound(new { message = "Interview not found." });
 
             // Ensure candidate owns this interview
-            if (interview.Application!.CandidateId != candidateId.Value)
+            if (interview.Application == null || interview.Application.CandidateId != candidateId.Value)
             {
-                return Forbid();
+                return NotFound(new { message = "Interview not found." });
             }
 
             var validConfirmations = new[] { "Pending", "Confirmed", "CannotAttend", "RescheduleRequested" };
@@ -416,16 +419,17 @@ namespace backend.Controllers
             if (!recruiterId.HasValue) return Unauthorized(new { message = "Session expired or invalid user context." });
             var interview = await _context.Interviews
                 .Include(i => i.Application)
+                .ThenInclude(a => a!.Job)
                 .FirstOrDefaultAsync(i => i.Id == id);
 
             if (interview == null) return NotFound(new { message = "Interview not found." });
 
             if (!User.IsInRole("Admin"))
             {
-                var recruiter = await _context.Users.FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
-                if (interview.Application!.CompanyId != recruiter?.CompanyId && interview.InterviewerId != recruiterId.Value)
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == recruiterId.Value);
+                if (!IsRecruiterAuthorizedForInterview(interview, recruiter?.CompanyId, recruiterId.Value))
                 {
-                    return Forbid();
+                    return NotFound(new { message = "Interview not found." });
                 }
             }
 
@@ -464,6 +468,7 @@ namespace backend.Controllers
 
         [HttpPost("{id}/start-ai-interview")]
         [Authorize]
+        [EnableRateLimiting("ai")]
         public async Task<IActionResult> StartAiInterview(int id)
         {
             var userId = GetUserId();
@@ -477,11 +482,9 @@ namespace backend.Controllers
                 .ThenInclude(a => a!.Candidate)
                 .FirstOrDefaultAsync(i => i.Id == id);
 
-            if (interview == null) return NotFound(new { message = "Interview not found." });
-
-            if (role == "Candidate" && (interview.Application == null || interview.Application.CandidateId != userId.Value))
+            if (interview == null || !await IsAuthorizedForInterviewAsync(interview, userId.Value, role))
             {
-                return Forbid();
+                return NotFound(new { message = "Interview not found." });
             }
 
             // Return existing questions if already generated
@@ -490,22 +493,30 @@ namespace backend.Controllers
                 return Ok(new { interviewId = interview.Id, questions = interview.AI_Questions, format = interview.Format });
             }
 
-            var resumeText = GetResumeText(interview.Application?.ResumePath ?? "");
+            var resumeText = await _resumeTextExtractor.TryExtractFromStorageAsync(interview.Application?.ResumePath, HttpContext.RequestAborted);
             var jobTitle = interview.Application?.Job?.Title ?? "Software Engineer";
             var jobDesc = interview.Application?.Job?.Description ?? "Technical developer role.";
             var jobReqs = interview.Application?.Job?.Requirements ?? "React, C#, SQL, REST APIs.";
 
-            var aiResult = await _geminiService.GenerateInterviewQuestionsAsync(resumeText, jobTitle, jobDesc, jobReqs);
-            var questionsJson = System.Text.Json.JsonSerializer.Serialize(aiResult);
+            try
+            {
+                var aiResult = await _geminiService.GenerateInterviewQuestionsAsync(resumeText, jobTitle, jobDesc, jobReqs);
+                var questionsJson = System.Text.Json.JsonSerializer.Serialize(aiResult);
 
-            interview.AI_Questions = questionsJson;
-            await _context.SaveChangesAsync();
+                interview.AI_Questions = questionsJson;
+                await _context.SaveChangesAsync();
 
-            return Ok(new { interviewId = interview.Id, questions = questionsJson, format = interview.Format });
+                return Ok(new { interviewId = interview.Id, questions = questionsJson, format = interview.Format });
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
         }
 
         [HttpPost("{id}/submit-answer")]
         [Authorize]
+        [EnableRateLimiting("ai")]
         public async Task<IActionResult> SubmitAnswer(int id, [FromBody] SubmitAnswerRequest request)
         {
             var userId = GetUserId();
@@ -513,14 +524,14 @@ namespace backend.Controllers
             var role = GetUserRole();
 
             var interview = await _context.Interviews
+                .AsNoTracking()
                 .Include(i => i.Application)
+                .ThenInclude(a => a!.Job)
                 .FirstOrDefaultAsync(i => i.Id == id);
 
-            if (interview == null) return NotFound(new { message = "Interview not found." });
-
-            if (role == "Candidate" && (interview.Application == null || interview.Application.CandidateId != userId.Value))
+            if (interview == null || !await IsAuthorizedForInterviewAsync(interview, userId.Value, role))
             {
-                return Forbid();
+                return NotFound(new { message = "Interview not found." });
             }
 
             return Ok(new { message = $"Answer for question #{request.QuestionNumber} registered successfully." });
@@ -528,6 +539,7 @@ namespace backend.Controllers
 
         [HttpPost("{id}/complete-ai-interview")]
         [Authorize]
+        [EnableRateLimiting("ai")]
         public async Task<IActionResult> CompleteAiInterview(int id, [FromBody] CompleteAiInterviewRequest request)
         {
             var userId = GetUserId();
@@ -541,68 +553,76 @@ namespace backend.Controllers
                 .ThenInclude(a => a!.Job)
                 .FirstOrDefaultAsync(i => i.Id == id);
 
-            if (interview == null) return NotFound(new { message = "Interview not found." });
-
-            if (role == "Candidate" && (interview.Application == null || interview.Application.CandidateId != userId.Value))
+            if (interview == null || !await IsAuthorizedForInterviewAsync(interview, userId.Value, role))
             {
-                return Forbid();
+                return NotFound(new { message = "Interview not found." });
             }
 
             var candidateName = interview.Application?.Candidate?.FullName ?? "Candidate";
             var jobTitle = interview.Application?.Job?.Title ?? "Target Role";
             var format = interview.Format ?? "Technical";
 
-            var evaluation = await _geminiService.EvaluateInterviewAnswersAsync(candidateName, jobTitle, format, request.QaList);
-
-            var evalJson = System.Text.Json.JsonSerializer.Serialize(evaluation);
-
-            interview.Status = "Completed";
-            interview.Feedback = evalJson;
-            interview.Remarks = evaluation.ExecutiveSummary;
-            interview.ResultStatus = evaluation.OverallScore >= 85 ? "Selected" : (evaluation.OverallScore >= 70 ? "OnHold" : "Rejected");
-
-            if (interview.Application != null)
+            try
             {
-                interview.Application.Status = interview.ResultStatus == "Selected" ? "Selected" : (interview.ResultStatus == "Rejected" ? "Rejected" : "Interviewing");
+                var evaluation = await _geminiService.EvaluateInterviewAnswersAsync(candidateName, jobTitle, format, request.QaList);
+
+                var evalJson = System.Text.Json.JsonSerializer.Serialize(evaluation);
+
+                interview.Status = "Completed";
+                interview.Feedback = evalJson;
+                interview.Remarks = evaluation.ExecutiveSummary;
+                interview.ResultStatus = evaluation.OverallScore >= 85 ? "Selected" : (evaluation.OverallScore >= 70 ? "OnHold" : "Rejected");
+
+                if (interview.Application != null)
+                {
+                    interview.Application.Status = interview.ResultStatus == "Selected" ? "Selected" : (interview.ResultStatus == "Rejected" ? "Rejected" : "Interviewing");
+                }
+
+                await _context.SaveChangesAsync();
+
+                return Ok(evaluation);
             }
-
-            await _context.SaveChangesAsync();
-
-            return Ok(evaluation);
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
         }
 
-        private string GetResumeText(string resumePath)
+        private async Task<bool> IsAuthorizedForInterviewAsync(Interview interview, int userId, string role)
         {
-            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "uploads", resumePath);
-            if (!System.IO.File.Exists(filePath)) return string.Empty;
+            if (User.IsInRole("Admin") || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
 
-            string extension = Path.GetExtension(filePath).ToLower();
-            if (extension == ".pdf")
+            if (User.IsInRole("Candidate") || string.Equals(role, "Candidate", StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    using (var pdfStream = System.IO.File.OpenRead(filePath))
-                    {
-                        using (var document = PdfDocument.Open(pdfStream))
-                        {
-                            var textBuilder = new StringBuilder();
-                            foreach (var page in document.GetPages())
-                            {
-                                textBuilder.AppendLine(page.Text);
-                            }
-                            return textBuilder.ToString();
-                        }
-                    }
-                }
-                catch
-                {
-                    return string.Empty;
-                }
+                return interview.Application != null && interview.Application.CandidateId == userId;
             }
-            else
+
+            if (User.IsInRole("Recruiter") || string.Equals(role, "Recruiter", StringComparison.OrdinalIgnoreCase))
             {
-                return System.IO.File.ReadAllText(filePath);
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+                if (recruiter == null)
+                {
+                    return false;
+                }
+
+                return IsRecruiterAuthorizedForInterview(interview, recruiter.CompanyId, userId);
             }
+
+            return false;
+        }
+
+        private static bool IsRecruiterAuthorizedForInterview(Interview interview, int? recruiterCompanyId, int recruiterUserId)
+        {
+            bool sameCompany = recruiterCompanyId.HasValue &&
+                               interview.Application != null &&
+                               (interview.Application.CompanyId == recruiterCompanyId.Value ||
+                                interview.Application.Job?.CompanyId == recruiterCompanyId.Value);
+            bool ownsInterviewOrJob = interview.InterviewerId == recruiterUserId ||
+                                      (interview.Application?.Job != null && interview.Application.Job.RecruiterId == recruiterUserId);
+            return sameCompany || ownsInterviewOrJob;
         }
 
         private int? GetUserId()

@@ -2,13 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Briefcase, User as UserIcon, LogOut, LayoutDashboard, Globe, Clock, ChevronDown, Settings, Check, UserCheck, FileText, Bookmark } from 'lucide-react';
 import { t } from '../i18n';
-import { apiRequest } from '../api';
+import { useLanguage } from '../context/LanguageContext';
+import { apiRequest, fetchOwnProfilePhotoBlob, clearOwnProfilePhotoCache } from '../api';
 import { NotificationCenter } from './NotificationCenter';
 import { getStoredProfileCompletion } from '../utils/profileCompletion';
 
 export const NavBar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { language } = useLanguage();
   const userJson = localStorage.getItem('user');
   const user = userJson ? JSON.parse(userJson) : null;
   const [lang, setLang] = useState(localStorage.getItem('portalLang') || 'English');
@@ -19,8 +21,16 @@ export const NavBar: React.FC = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLangSubmenu, setShowLangSubmenu] = useState(false);
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
-  
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const userPhotoUrlRef = useRef<string | null>(null);
+
+  const revokeUserPhotoUrl = () => {
+    if (userPhotoUrlRef.current) {
+      URL.revokeObjectURL(userPhotoUrlRef.current);
+      userPhotoUrlRef.current = null;
+    }
+  };
 
   const languagesList = [
     { name: 'English', label: 'English' },
@@ -78,27 +88,51 @@ export const NavBar: React.FC = () => {
   }, [userJson]);
 
   useEffect(() => {
-    const loadPhoto = () => {
-      const uJson = localStorage.getItem('user');
-      const uObj = uJson ? JSON.parse(uJson) : null;
-      const uId = uObj?.id || uObj?.userId;
+    let active = true;
+    const uObj = userJson ? JSON.parse(userJson) : null;
+    const uId = uObj?.id || uObj?.userId;
 
-      // Purge legacy un-scoped global photo keys
-      localStorage.removeItem('candidatePhoto');
-      localStorage.removeItem('profilePhoto');
-      localStorage.removeItem('avatar');
+    // Purge any legacy localStorage base64 photo keys
+    localStorage.removeItem('candidatePhoto');
+    localStorage.removeItem('profilePhoto');
+    localStorage.removeItem('avatar');
+    if (uId) {
+      localStorage.removeItem(`profilePhoto_${uId}`);
+    }
 
-      if (uId) {
-        const stored = localStorage.getItem(`profilePhoto_${uId}`);
-        setUserPhoto(stored || null);
+    const loadPhoto = async () => {
+      if (!uId) {
+        revokeUserPhotoUrl();
+        if (active) setUserPhoto(null);
+        return;
+      }
+
+      const blob = await fetchOwnProfilePhotoBlob();
+      if (!active) return;
+
+      revokeUserPhotoUrl();
+      if (blob) {
+        const nextUrl = URL.createObjectURL(blob);
+        userPhotoUrlRef.current = nextUrl;
+        setUserPhoto(nextUrl);
       } else {
         setUserPhoto(null);
       }
     };
+
     loadPhoto();
     window.addEventListener('profile-photo-updated', loadPhoto);
-    return () => window.removeEventListener('profile-photo-updated', loadPhoto);
+    return () => {
+      active = false;
+      window.removeEventListener('profile-photo-updated', loadPhoto);
+    };
   }, [userJson]);
+
+  useEffect(() => {
+    return () => {
+      revokeUserPhotoUrl();
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -134,6 +168,8 @@ export const NavBar: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearOwnProfilePhotoCache();
+    revokeUserPhotoUrl();
     setUserPhoto(null);
     window.dispatchEvent(new Event('profile-photo-updated'));
     setShowProfileMenu(false);
@@ -171,49 +207,49 @@ export const NavBar: React.FC = () => {
             to="/" 
             className={`nav-item-link ${isActive('/') ? 'active-link' : ''}`}
           >
-            Home
+            {t('navbar.home')}
           </Link>
           
           <Link 
             to="/jobs" 
             className={`nav-item-link ${isActive('/jobs') ? 'active-link' : ''}`}
           >
-            {t('find_jobs')}
+            {t('navbar.jobs')}
           </Link>
 
           <Link 
             to="/companies" 
             className={`nav-item-link ${isActive('/companies') ? 'active-link' : ''}`}
           >
-            Companies
+            {t('navbar.companies')}
           </Link>
 
           <Link 
             to="/ai-tools" 
             className={`nav-item-link ${isActive('/ai-tools') ? 'active-link' : ''}`}
           >
-            AI Tools
+            {t('navbar.ai_tools')}
           </Link>
 
           <Link 
             to="/resources" 
             className={`nav-item-link ${isActive('/resources') ? 'active-link' : ''}`}
           >
-            Resources
+            {t('navbar.resources')}
           </Link>
 
           <Link 
             to="/pricing" 
             className={`nav-item-link ${isActive('/pricing') ? 'active-link' : ''}`}
           >
-            Pricing
+            {t('navbar.pricing')}
           </Link>
 
           <Link 
             to="/employers" 
             className={`nav-employers-btn ${isActive('/employers') ? 'active-link' : ''}`}
           >
-            For Employers
+            {t('navbar.for_employers')}
           </Link>
 
           {/* USER PROFILE SECTION WITH INTEGRATED LANGUAGE SUBMENU */}
@@ -256,7 +292,7 @@ export const NavBar: React.FC = () => {
                       {/* Profile Completion Bar */}
                       <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, color: '#2563EB', marginBottom: '4px' }}>
-                          <span>Profile {completionPct}% complete</span>
+                          <span>{t('navbar.profile_pct', { pct: completionPct })}</span>
                         </div>
                         <div style={{ width: '100%', height: '6px', background: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
                           <div style={{ width: `${completionPct}%`, height: '100%', background: '#2563EB', borderRadius: '3px', transition: 'width 0.3s ease' }} />
@@ -277,7 +313,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <UserCheck size={16} color="#2563EB" />
-                      <span>Personal Information</span>
+                      <span>{t('navbar.personal_info')}</span>
                     </div>
 
                     <Link 
@@ -286,7 +322,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <Bookmark size={16} color="#2563EB" />
-                      <span>Saved Jobs</span>
+                      <span>{t('navbar.saved_jobs')}</span>
                     </Link>
 
                     <Link 
@@ -295,7 +331,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <Briefcase size={16} color="#4B5563" />
-                      <span>Professional Profile</span>
+                      <span>{t('navbar.professional_profile')}</span>
                     </Link>
 
                     <Link 
@@ -304,7 +340,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <FileText size={16} color="#4B5563" />
-                      <span>Resume & Documents</span>
+                      <span>{t('navbar.resume_docs')}</span>
                     </Link>
 
                     <Link 
@@ -313,7 +349,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <Settings size={16} color="#4B5563" />
-                      <span>Account Settings</span>
+                      <span>{t('navbar.account_settings')}</span>
                     </Link>
 
                     {/* LANGUAGE SUBMENU TRIGGER */}
@@ -322,7 +358,7 @@ export const NavBar: React.FC = () => {
                       style={styles.menuItem}
                     >
                       <Globe size={16} color="#4B5563" />
-                      <span>Language ({lang})</span>
+                      <span>{t('navbar.language')} ({lang})</span>
                       <ChevronDown size={14} color="#6B7280" style={{ marginLeft: 'auto', transform: showLangSubmenu ? 'rotate(180deg)' : 'none' }} />
                     </div>
 
@@ -351,7 +387,7 @@ export const NavBar: React.FC = () => {
 
                     <button onClick={handleLogout} style={{ ...styles.menuItem, color: '#DC2626' }}>
                       <LogOut size={16} color="#DC2626" />
-                      <span>Sign Out</span>
+                      <span>{t('navbar.sign_out')}</span>
                     </button>
                   </div>
                 )}

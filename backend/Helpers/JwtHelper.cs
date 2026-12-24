@@ -13,9 +13,7 @@ namespace backend.Controllers
     {
         public static string GetJwtSecret(IConfiguration configuration, IHostEnvironment? environment = null)
         {
-            var secret = configuration["Jwt:Secret"] 
-                         ?? configuration["JWT_SECRET"] 
-                         ?? Environment.GetEnvironmentVariable("JWT_SECRET");
+            var secret = GetNonEmpty(configuration, "Jwt:Secret", "Jwt__Secret", "JWT_SECRET");
 
             if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length < 32)
             {
@@ -23,6 +21,21 @@ namespace backend.Controllers
             }
 
             return secret.Trim();
+        }
+
+        private static string? GetNonEmpty(IConfiguration configuration, string sectionKey, string nestedEnvKey, string flatEnvKey)
+        {
+            var val = Environment.GetEnvironmentVariable(nestedEnvKey);
+            if (!string.IsNullOrWhiteSpace(val)) return val;
+
+            val = configuration[flatEnvKey];
+            if (!string.IsNullOrWhiteSpace(val)) return val;
+
+            val = Environment.GetEnvironmentVariable(flatEnvKey);
+            if (!string.IsNullOrWhiteSpace(val)) return val;
+
+            val = configuration[sectionKey];
+            return string.IsNullOrWhiteSpace(val) ? null : val;
         }
 
         public static string GenerateJwtToken(User user, IConfiguration configuration, IHostEnvironment? environment = null)

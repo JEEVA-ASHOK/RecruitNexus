@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
@@ -16,7 +17,6 @@ using backend.Data;
 using backend.Models;
 using backend.DTOs;
 using backend.Services;
-using UglyToad.PdfPig;
 
 namespace backend.Controllers
 {
@@ -29,21 +29,34 @@ namespace backend.Controllers
         private readonly IConfiguration _configuration;
         private readonly IEmailService _emailService;
         private readonly IWebHostEnvironment _env;
+        private readonly IFileStorageService _fileStorage;
+        private readonly IResumeTextExtractor _resumeTextExtractor;
         private readonly ILogger<AuthController> _logger;
         private readonly PasswordHasher<User> _passwordHasher;
 
-        public AuthController(RecruitmentDbContext context, IGeminiService geminiService, IConfiguration configuration, IEmailService emailService, IWebHostEnvironment env, ILogger<AuthController> logger)
+        public AuthController(
+            RecruitmentDbContext context,
+            IGeminiService geminiService,
+            IConfiguration configuration,
+            IEmailService emailService,
+            IWebHostEnvironment env,
+            IFileStorageService fileStorage,
+            IResumeTextExtractor resumeTextExtractor,
+            ILogger<AuthController> logger)
         {
             _context = context;
             _geminiService = geminiService;
             _configuration = configuration;
             _emailService = emailService;
             _env = env;
+            _fileStorage = fileStorage;
+            _resumeTextExtractor = resumeTextExtractor;
             _logger = logger;
             _passwordHasher = new PasswordHasher<User>();
         }
 
         [HttpPost("register")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Register([FromBody] RegisterRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -51,24 +64,30 @@ namespace backend.Controllers
                 return BadRequest(new { message = "Email and Password are required." });
             }
 
+            // Enforce strict server-side role allowlist; reject Admin and unknown roles on public registration
+            var trimmedRole = (request.Role ?? string.Empty).Trim();
+            string roleNormalized;
+            if (trimmedRole.Equals("candidate", StringComparison.OrdinalIgnoreCase))
+            {
+                roleNormalized = "Candidate";
+            }
+            else if (trimmedRole.Equals("recruiter", StringComparison.OrdinalIgnoreCase))
+            {
+                roleNormalized = "Recruiter";
+            }
+            else if (trimmedRole.Equals("admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { message = "Public registration for Admin role is not allowed." });
+            }
+            else
+            {
+                return BadRequest(new { message = "Invalid role. Only Candidate and Recruiter roles are allowed." });
+            }
+
             var emailLower = request.Email.Trim().ToLower();
             if (await _context.Users.AnyAsync(u => u.Email.ToLower() == emailLower))
             {
                 return BadRequest(new { message = "Email already registered." });
-            }
-
-            var roleNormalized = "Candidate";
-            if (!string.IsNullOrWhiteSpace(request.Role))
-            {
-                var trimmed = request.Role.Trim();
-                if (trimmed.Equals("recruiter", StringComparison.OrdinalIgnoreCase))
-                {
-                    roleNormalized = "Recruiter";
-                }
-                else if (trimmed.Equals("admin", StringComparison.OrdinalIgnoreCase))
-                {
-                    roleNormalized = "Admin";
-                }
             }
 
             var user = new User
@@ -130,6 +149,7 @@ namespace backend.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -238,6 +258,7 @@ namespace backend.Controllers
                     Skills = skillsArray,
                     ExperienceYears = user.Profile?.ExperienceYears ?? 0,
                     ResumePath = user.Profile?.ResumePath ?? "",
+                    HasProfilePhoto = !string.IsNullOrWhiteSpace(user.Profile?.ProfilePhotoKey),
                     Education = user.Profile?.Education ?? "",
                     AI_Summary = user.Profile?.AI_Summary ?? "",
                     FirstName = !string.IsNullOrWhiteSpace(user.Profile?.FirstName) ? user.Profile!.FirstName : defaultFirstName,
@@ -352,6 +373,7 @@ namespace backend.Controllers
                     Skills = skillsArray,
                     ExperienceYears = p.ExperienceYears,
                     ResumePath = p.ResumePath ?? "",
+                    HasProfilePhoto = !string.IsNullOrWhiteSpace(p.ProfilePhotoKey),
                     Education = p.Education ?? "",
                     AI_Summary = p.AI_Summary ?? "",
                     FirstName = p.FirstName ?? "",
@@ -379,6 +401,7 @@ namespace backend.Controllers
         [Authorize]
         public async Task<IActionResult> UploadProfilePhoto(IFormFile file)
         {
+            string? uploadedToken = null;
             try
             {
                 if (file == null || file.Length == 0)
@@ -392,42 +415,211 @@ namespace backend.Controllers
                     return BadRequest(new { message = "Image size must be 5 MB or less." });
                 }
 
-                string extension = Path.GetExtension(file.FileName).ToLower();
+                string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 string[] allowedExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
                 if (!allowedExtensions.Contains(extension))
                 {
                     return BadRequest(new { message = "Only JPG, JPEG, PNG, and WEBP formats are allowed." });
                 }
 
+                if (!IsMimeAllowedForExtension(file.ContentType, extension))
+                {
+                    return BadRequest(new { message = "File content type does not match the allowed image extension." });
+                }
+
+                byte[] fileBytes;
+                using (var ms = new MemoryStream())
+                {
+                    await file.CopyToAsync(ms);
+                    fileBytes = ms.ToArray();
+                }
+
+                if (!HasValidImageSignature(fileBytes, extension))
+                {
+                    return BadRequest(new { message = "Invalid or spoofed image file signature." });
+                }
+
                 var userId = GetUserId();
-                var photosDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads", "profile-photos", userId.ToString());
-                if (!Directory.Exists(photosDir))
+                var user = await _context.Users
+                    .Include(u => u.Profile)
+                    .FirstOrDefaultAsync(u => u.Id == userId);
+                if (user == null)
                 {
-                    Directory.CreateDirectory(photosDir);
+                    return Unauthorized(new { message = "Session expired or invalid user context." });
                 }
 
-                var fileName = $"photo_{Guid.NewGuid()}{extension}";
-                var filePath = Path.Combine(photosDir, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
+                if (user.Profile == null)
                 {
-                    await file.CopyToAsync(stream);
+                    user.Profile = new Profile { UserId = user.Id };
+                    _context.Profiles.Add(user.Profile);
                 }
 
-                var relativePath = $"/uploads/profile-photos/{userId}/{fileName}";
-                return Ok(new { message = "Profile photo validated and uploaded successfully.", photoUrl = relativePath, userId = userId });
+                string? previousPhotoKey = user.Profile.ProfilePhotoKey;
+                var fileToken = StorageTokenHelper.GenerateOpaqueToken(StorageCategory.ProfilePhoto, extension);
+                string normalizedMime = StorageTokenHelper.GetMimeType(StorageCategory.ProfilePhoto, fileToken);
+
+                await using (var uploadStream = new MemoryStream(fileBytes, writable: false))
+                {
+                    await _fileStorage.UploadAsync(
+                        StorageCategory.ProfilePhoto,
+                        fileToken,
+                        uploadStream,
+                        normalizedMime,
+                        HttpContext.RequestAborted);
+                }
+                uploadedToken = fileToken;
+
+                user.Profile.ProfilePhotoKey = fileToken;
+                await _context.SaveChangesAsync();
+
+                // Delete replaced photo only after database persistence succeeds
+                if (!string.IsNullOrWhiteSpace(previousPhotoKey) &&
+                    !string.Equals(previousPhotoKey, uploadedToken, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        await _fileStorage.DeleteAsync(StorageCategory.ProfilePhoto, previousPhotoKey, CancellationToken.None);
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        _logger.LogWarning("Failed to clean up replaced profile photo ({ErrorType}).", cleanupEx.GetType().Name);
+                    }
+                }
+
+                return Ok(new
+                {
+                    message = "Profile photo validated and uploaded successfully.",
+                    hasProfilePhoto = true,
+                    userId = userId
+                });
+            }
+            catch (StorageNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "Object storage service is not configured." });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                if (!string.IsNullOrEmpty(uploadedToken))
+                {
+                    try { await _fileStorage.DeleteAsync(StorageCategory.ProfilePhoto, uploadedToken, CancellationToken.None); } catch { }
+                }
+                return Unauthorized(new { message = "Session expired or invalid user context." });
             }
             catch (Exception ex)
             {
+                if (!string.IsNullOrEmpty(uploadedToken))
+                {
+                    try { await _fileStorage.DeleteAsync(StorageCategory.ProfilePhoto, uploadedToken, CancellationToken.None); } catch { }
+                }
                 _logger.LogError(ex, "Failed to upload profile photo.");
                 return StatusCode(500, new { message = "An error occurred while uploading profile photo." });
             }
+        }
+
+        [HttpGet("profile/photo")]
+        [Authorize]
+        public async Task<IActionResult> GetOwnProfilePhoto()
+        {
+            try
+            {
+                int callerId = GetUserId();
+                return await ServeProfilePhotoAsync(callerId, callerId);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+        }
+
+        [HttpGet("profile/photo/{userId:int}")]
+        [Authorize]
+        public async Task<IActionResult> GetUserProfilePhoto(int userId)
+        {
+            try
+            {
+                int callerId = GetUserId();
+                return await ServeProfilePhotoAsync(callerId, userId);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+        }
+
+        private async Task<IActionResult> ServeProfilePhotoAsync(int callerId, int targetUserId)
+        {
+            var role = User.FindFirst(ClaimTypes.Role)?.Value ?? User.FindFirst("role")?.Value ?? string.Empty;
+            bool isAdmin = User.IsInRole("Admin") || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+            if (!isAdmin && targetUserId != callerId)
+            {
+                if (string.Equals(role, "Recruiter", StringComparison.OrdinalIgnoreCase))
+                {
+                    var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == callerId);
+                    int? recruiterCompanyId = recruiter?.CompanyId;
+
+                    bool isAuthorizedApplicant = await _context.Applications.AnyAsync(a =>
+                        a.CandidateId == targetUserId &&
+                        ((recruiterCompanyId != null && (a.CompanyId == recruiterCompanyId || (a.Job != null && a.Job.CompanyId == recruiterCompanyId))) ||
+                         (a.Job != null && a.Job.RecruiterId == callerId))
+                    );
+
+                    if (!isAuthorizedApplicant)
+                    {
+                        return NotFound(new { message = "Profile photo not found." });
+                    }
+                }
+                else
+                {
+                    return NotFound(new { message = "Profile photo not found." });
+                }
+            }
+
+            var profile = await _context.Profiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == targetUserId);
+            if (profile == null || string.IsNullOrWhiteSpace(profile.ProfilePhotoKey))
+            {
+                return NotFound(new { message = "Profile photo not found." });
+            }
+
+            string cleanToken;
+            try
+            {
+                cleanToken = StorageTokenHelper.ValidateToken(StorageCategory.ProfilePhoto, profile.ProfilePhotoKey);
+            }
+            catch (InvalidStorageTokenException)
+            {
+                return NotFound(new { message = "Profile photo not found." });
+            }
+
+            StorageDownloadResult? storedPhoto;
+            try
+            {
+                storedPhoto = await _fileStorage.OpenReadAsync(StorageCategory.ProfilePhoto, cleanToken, HttpContext.RequestAborted);
+            }
+            catch (StorageNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "Object storage service is not configured." });
+            }
+
+            if (storedPhoto == null)
+            {
+                return NotFound(new { message = "Profile photo not found." });
+            }
+
+            HttpContext.Response.RegisterForDispose(storedPhoto);
+
+            string mimeType = StorageTokenHelper.GetMimeType(StorageCategory.ProfilePhoto, cleanToken);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Cache-Control"] = "private, no-store";
+            Response.Headers.Append("Content-Disposition", "inline");
+            return File(storedPhoto.Content, mimeType);
         }
 
         [HttpPost("profile/resume")]
         [Authorize]
         public async Task<IActionResult> UploadResume(IFormFile file)
         {
+            string? uploadedToken = null;
             try
             {
                 if (file == null || file.Length == 0)
@@ -448,82 +640,40 @@ namespace backend.Controllers
                     return BadRequest(new { message = "Only candidates can upload resumes." });
                 }
 
-                string extension = Path.GetExtension(file.FileName).ToLower();
+                string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 string[] allowedExtensions = { ".pdf", ".docx", ".txt" };
                 if (!allowedExtensions.Contains(extension))
                 {
                     return BadRequest(new { message = "Only PDF, DOCX, and TXT resume files are supported." });
                 }
 
-                // Create uploads directory
-                var uploadsDir = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
-                if (!Directory.Exists(uploadsDir))
+                if (!IsMimeAllowedForExtension(file.ContentType, extension))
                 {
-                    Directory.CreateDirectory(uploadsDir);
+                    return BadRequest(new { message = "File content type does not match the allowed resume extension." });
                 }
 
-                var fileName = $"{userId}_{Guid.NewGuid()}{extension}";
-                var filePath = Path.Combine(uploadsDir, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
+                byte[] fileBytes;
+                using (var ms = new MemoryStream())
                 {
-                    await file.CopyToAsync(stream);
+                    await file.CopyToAsync(ms);
+                    fileBytes = ms.ToArray();
                 }
 
-                // Extract text
-                string extractedText = "";
-                if (extension == ".pdf")
+                if (!HasValidResumeSignature(fileBytes, extension))
                 {
-                    try
-                    {
-                        using (var pdfStream = System.IO.File.OpenRead(filePath))
-                        {
-                            using (var document = PdfDocument.Open(pdfStream))
-                            {
-                                var textBuilder = new StringBuilder();
-                                foreach (var page in document.GetPages())
-                                {
-                                    textBuilder.AppendLine(page.Text);
-                                }
-                                extractedText = textBuilder.ToString();
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to parse PDF resume file.");
-                        return BadRequest(new { message = "Failed to parse PDF resume file. Please ensure the document is valid and unencrypted." });
-                    }
+                    return BadRequest(new { message = "Invalid or spoofed resume file signature." });
                 }
-                else if (extension == ".docx")
+
+                // Extract text strictly in memory BEFORE uploading to object storage
+                string extractedText;
+                try
                 {
-                    try
-                    {
-                        using (var archive = System.IO.Compression.ZipFile.OpenRead(filePath))
-                        {
-                            var entry = archive.GetEntry("word/document.xml");
-                            if (entry != null)
-                            {
-                                using (var stream = entry.Open())
-                                using (var reader = new StreamReader(stream))
-                                {
-                                    string xml = reader.ReadToEnd();
-                                    var doc = System.Xml.Linq.XDocument.Parse(xml);
-                                    var textNodes = doc.Descendants().Where(e => e.Name.LocalName == "t");
-                                    extractedText = string.Join(" ", textNodes.Select(t => t.Value));
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to parse DOCX resume file.");
-                        return BadRequest(new { message = "Failed to parse DOCX resume file. Please ensure the document is valid and unencrypted." });
-                    }
+                    await using var parseStream = new MemoryStream(fileBytes, writable: false);
+                    extractedText = await _resumeTextExtractor.ExtractTextAsync(parseStream, extension, HttpContext.RequestAborted);
                 }
-                else
+                catch (InvalidResumeDocumentException ex)
                 {
-                    extractedText = await System.IO.File.ReadAllTextAsync(filePath);
+                    return BadRequest(new { message = ex.Message });
                 }
 
                 if (string.IsNullOrWhiteSpace(extractedText))
@@ -531,25 +681,116 @@ namespace backend.Controllers
                     return BadRequest(new { message = "Could not extract text from the resume. Please ensure it is not scanned/image-only." });
                 }
 
-                // Call Gemini for detailed analysis
+                // Call Gemini for detailed analysis before writing object
                 var analysis = await _geminiService.GenerateResumeAnalysisAsync(extractedText, "Software Engineer", "Full stack developer role", "React, C#, SQL, REST APIs");
 
-                // Update candidate profile path
-                profile.ResumePath = fileName;
+                var fileToken = StorageTokenHelper.GenerateOpaqueToken(StorageCategory.Resume, extension);
+                string normalizedMime = StorageTokenHelper.GetMimeType(StorageCategory.Resume, fileToken);
+
+                await using (var uploadStream = new MemoryStream(fileBytes, writable: false))
+                {
+                    await _fileStorage.UploadAsync(
+                        StorageCategory.Resume,
+                        fileToken,
+                        uploadStream,
+                        normalizedMime,
+                        HttpContext.RequestAborted);
+                }
+                uploadedToken = fileToken;
+
+                // Update candidate profile storage token (do not delete prior objects referenced by applications)
+                profile.ResumePath = fileToken;
                 profile.AI_Summary = $"Resume parsed on {DateTime.UtcNow:g}. ATS Score: {analysis.AtsScore}%.";
                 await _context.SaveChangesAsync();
 
                 return Ok(new
                 {
                     message = "Resume uploaded and analyzed successfully.",
-                    resumePath = fileName,
+                    resumePath = fileToken,
                     analysis = analysis
                 });
             }
+            catch (StorageNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "Object storage service is not configured." });
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                if (!string.IsNullOrEmpty(uploadedToken))
+                {
+                    try { await _fileStorage.DeleteAsync(StorageCategory.Resume, uploadedToken, CancellationToken.None); } catch { }
+                }
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
             catch (UnauthorizedAccessException)
             {
+                if (!string.IsNullOrEmpty(uploadedToken))
+                {
+                    try { await _fileStorage.DeleteAsync(StorageCategory.Resume, uploadedToken, CancellationToken.None); } catch { }
+                }
                 return Unauthorized(new { message = "Session expired or invalid user context." });
             }
+            catch
+            {
+                if (!string.IsNullOrEmpty(uploadedToken))
+                {
+                    try { await _fileStorage.DeleteAsync(StorageCategory.Resume, uploadedToken, CancellationToken.None); } catch { }
+                }
+                throw;
+            }
+        }
+
+        private static bool IsMimeAllowedForExtension(string? rawContentType, string extension)
+        {
+            string mime = (rawContentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+            return extension switch
+            {
+                ".jpg" or ".jpeg" => mime is "image/jpeg" or "image/jpg" or "image/pjpeg",
+                ".png" => mime == "image/png",
+                ".webp" => mime == "image/webp",
+                ".pdf" => mime == "application/pdf",
+                ".docx" => mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".txt" => mime == "text/plain",
+                _ => false
+            };
+        }
+
+        private static bool HasValidImageSignature(byte[] bytes, string extension)
+        {
+            return extension switch
+            {
+                ".jpg" or ".jpeg" => bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+                ".png" => bytes.Length >= 8 &&
+                          bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
+                          bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A,
+                ".webp" => bytes.Length >= 12 &&
+                           bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46 &&
+                           bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50,
+                _ => false
+            };
+        }
+
+        private static bool HasValidResumeSignature(byte[] bytes, string extension)
+        {
+            return extension switch
+            {
+                ".pdf" => bytes.Length >= 5 &&
+                          bytes[0] == 0x25 && bytes[1] == 0x50 && bytes[2] == 0x44 && bytes[3] == 0x46 && bytes[4] == 0x2D, // %PDF-
+                ".docx" => bytes.Length >= 4 &&
+                           bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04, // PK\x03\x04
+                ".txt" => IsValidPlainTextBytes(bytes),
+                _ => false
+            };
+        }
+
+        private static bool IsValidPlainTextBytes(byte[] bytes)
+        {
+            foreach (byte b in bytes)
+            {
+                if (b == 0x00) return false;
+                if (b < 0x20 && b != (byte)'\t' && b != (byte)'\r' && b != (byte)'\n') return false;
+            }
+            return true;
         }
 
         [HttpPost("profile/analyze-resume")]
@@ -565,46 +806,30 @@ namespace backend.Controllers
                     return BadRequest(new { message = "No resume found. Please upload a resume first." });
                 }
 
-                var filePath = Path.Combine(Directory.GetCurrentDirectory(), "uploads", profile.ResumePath);
-                if (!System.IO.File.Exists(filePath))
+                string cleanToken;
+                try
                 {
-                    return NotFound(new { message = "Uploaded resume file was not found on server." });
+                    cleanToken = StorageTokenHelper.ValidateToken(StorageCategory.Resume, profile.ResumePath);
+                }
+                catch (InvalidStorageTokenException)
+                {
+                    return BadRequest(new { message = "Stored resume reference is invalid." });
                 }
 
-                string extension = Path.GetExtension(filePath).ToLower();
-                string extractedText = "";
+                await using var download = await _fileStorage.OpenReadAsync(StorageCategory.Resume, cleanToken, HttpContext.RequestAborted);
+                if (download == null)
+                {
+                    return NotFound(new { message = "Uploaded resume file was not found." });
+                }
 
-                if (extension == ".pdf")
+                string extractedText;
+                try
                 {
-                    using (var pdfStream = System.IO.File.OpenRead(filePath))
-                    using (var document = PdfDocument.Open(pdfStream))
-                    {
-                        var textBuilder = new StringBuilder();
-                        foreach (var page in document.GetPages()) textBuilder.AppendLine(page.Text);
-                        extractedText = textBuilder.ToString();
-                    }
+                    extractedText = await _resumeTextExtractor.ExtractTextAsync(download.Content, cleanToken, HttpContext.RequestAborted);
                 }
-                else if (extension == ".docx")
+                catch (InvalidResumeDocumentException ex)
                 {
-                    using (var archive = System.IO.Compression.ZipFile.OpenRead(filePath))
-                    {
-                        var entry = archive.GetEntry("word/document.xml");
-                        if (entry != null)
-                        {
-                            using (var stream = entry.Open())
-                            using (var reader = new StreamReader(stream))
-                            {
-                                string xml = reader.ReadToEnd();
-                                var doc = System.Xml.Linq.XDocument.Parse(xml);
-                                var textNodes = doc.Descendants().Where(e => e.Name.LocalName == "t");
-                                extractedText = string.Join(" ", textNodes.Select(t => t.Value));
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    extractedText = await System.IO.File.ReadAllTextAsync(filePath);
+                    return BadRequest(new { message = ex.Message });
                 }
 
                 if (string.IsNullOrWhiteSpace(extractedText))
@@ -630,6 +855,14 @@ namespace backend.Controllers
                 var analysis = await _geminiService.GenerateResumeAnalysisAsync(extractedText, jobTitle, jobDesc, jobReqs);
                 return Ok(analysis);
             }
+            catch (StorageNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "Object storage service is not configured." });
+            }
+            catch (AiServiceNotConfiguredException)
+            {
+                return StatusCode(503, new { message = "AI service is not configured." });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to analyze saved resume.");
@@ -651,6 +884,7 @@ namespace backend.Controllers
 
         [HttpPost("forgot-password")]
         [AllowAnonymous]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Email))
@@ -729,6 +963,7 @@ namespace backend.Controllers
 
         [HttpPost("reset-password")]
         [AllowAnonymous]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Token) || 
@@ -766,6 +1001,54 @@ namespace backend.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Password has been successfully reset." });
+        }
+
+        [HttpPost("change-password")]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+            {
+                return BadRequest(new { message = "Current password and new password are required." });
+            }
+
+            if (request.NewPassword.Length < 6)
+            {
+                return BadRequest(new { message = "New password must be at least 6 characters long." });
+            }
+
+            try
+            {
+                var userId = GetUserId();
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+                if (user == null)
+                {
+                    return NotFound(new { message = "User not found." });
+                }
+
+                // Verify current password
+                var verificationResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
+                if (verificationResult == PasswordVerificationResult.Failed)
+                {
+                    return BadRequest(new { message = "Current password is incorrect." });
+                }
+
+                // Hash new password and save to database
+                user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
+                await _context.SaveChangesAsync();
+
+                _logger.LogInformation("Password updated successfully for User ID {UserId} ({Email})", user.Id, user.Email);
+                return Ok(new { message = "Password updated successfully." });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized(new { message = "Session expired or invalid user context." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to change password.");
+                return StatusCode(500, new { message = "An error occurred while updating password." });
+            }
         }
     }
 

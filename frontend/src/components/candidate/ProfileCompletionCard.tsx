@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Award, AlertTriangle, CheckCircle, ChevronRight, UserCheck, Layers, FileText, ArrowRight } from 'lucide-react';
 import { ProfileSectionProgress, getProfileStatusMessage } from '../../utils/profileCompletion';
+import { t } from '../../i18n';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ProfileCompletionCardProps {
   percentage: number;
@@ -21,6 +23,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
   onOpenProfessionalProfile,
   onOpenResumeTab
 }) => {
+  const { language } = useLanguage();
   const [showSectionBreakdown, setShowSectionBreakdown] = useState(false);
 
   const getStatusColor = () => {
@@ -64,12 +67,12 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={styles.cardTitle}>Profile Completion</h3>
+              <h3 style={styles.cardTitle}>{t('candidate.profile_completion_title')}</h3>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: statusColor, background: `${statusColor}15`, padding: '2px 8px', borderRadius: '12px' }}>
                 {displayStatusMsg}
               </span>
             </div>
-            <span style={styles.cardSub}>Complete details to increase AI match alignment & employer visibility</span>
+            <span style={styles.cardSub}>{t('candidate.complete_details_sub')}</span>
           </div>
         </div>
 
@@ -98,7 +101,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, color: '#2563EB' }}
           >
             <Layers size={14} />
-            <span>{showSectionBreakdown ? 'Hide Section Breakdown' : 'View Section Breakdown'}</span>
+            <span>{showSectionBreakdown ? t('candidate.hide_breakdown') : t('candidate.view_breakdown')}</span>
           </button>
         </div>
       )}
@@ -131,9 +134,9 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
         <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '12px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
           <CheckCircle size={22} color="#16A34A" />
           <div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#15803D' }}>🎉 Profile Complete (100%)</div>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#15803D' }}>🎉 {t('candidate.profile_complete_banner')}</div>
             <div style={{ fontSize: '0.82rem', color: '#166534', marginTop: '2px', lineHeight: 1.4 }}>
-              Your RecruitNexus profile is 100% complete and fully visible to top hiring managers and recruiters.
+              {t('candidate.profile_complete_desc')}
             </div>
           </div>
         </div>
@@ -182,7 +185,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
           style={{ ...styles.actionBtn, background: '#2563EB', borderColor: '#2563EB' }}
         >
           <UserCheck size={16} />
-          <span>Edit Personal Info</span>
+          <span>{t('candidate.edit_personal_info')}</span>
         </button>
 
         {onOpenProfessionalProfile && (
@@ -191,7 +194,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
             className="btn-secondary" 
             style={styles.secondaryActionBtn}
           >
-            <span>Professional Profile</span>
+            <span>{t('navbar.professional_profile')}</span>
             <ChevronRight size={14} />
           </button>
         )}

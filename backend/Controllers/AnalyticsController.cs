@@ -28,23 +28,42 @@ namespace backend.Controllers
             var userId = GetUserId();
             if (!userId.HasValue) return Unauthorized(new { message = "Session expired or invalid user context." });
             var role = GetUserRole();
+            bool isAdmin = User.IsInRole("Admin") || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+            bool isRecruiter = User.IsInRole("Recruiter") || string.Equals(role, "Recruiter", StringComparison.OrdinalIgnoreCase);
 
-            // Total statistics
-            var totalJobs = await _context.Jobs.CountAsync();
-            var totalApplications = await _context.Applications.CountAsync();
-            var totalRecruiters = await _context.Users.CountAsync(u => u.Role == "Recruiter");
-            var totalCandidates = await _context.Users.CountAsync(u => u.Role == "Candidate");
-            var totalInterviews = await _context.Interviews.CountAsync();
+            if (!isAdmin && !isRecruiter)
+            {
+                return Forbid();
+            }
 
-            // Application breakdown
-            var pendingApplications = await _context.Applications.CountAsync(a => a.Status == "Applied" || a.Status == "Reviewing");
-            var selectedApplications = await _context.Applications.CountAsync(a => a.Status == "Offered" || a.Status == "Selected");
-            var rejectedApplications = await _context.Applications.CountAsync(a => a.Status == "Rejected");
+            object? globalStats = null;
+            if (isAdmin)
+            {
+                // Platform-wide statistics are strictly restricted to Admin users
+                var totalJobs = await _context.Jobs.CountAsync();
+                var totalApplications = await _context.Applications.CountAsync();
+                var totalRecruiters = await _context.Users.CountAsync(u => u.Role == "Recruiter");
+                var totalCandidates = await _context.Users.CountAsync(u => u.Role == "Candidate");
+                var totalInterviews = await _context.Interviews.CountAsync();
 
-            // Recruiter specific constraints (if not Admin, filter data relevant to this recruiter's company)
-            var recruiter = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId.Value);
-            var recruiterCompanyId = recruiter?.CompanyId;
+                var pendingApplications = await _context.Applications.CountAsync(a => a.Status == "Applied" || a.Status == "Reviewing");
+                var selectedApplications = await _context.Applications.CountAsync(a => a.Status == "Offered" || a.Status == "Selected");
+                var rejectedApplications = await _context.Applications.CountAsync(a => a.Status == "Rejected");
 
+                globalStats = new
+                {
+                    TotalJobs = totalJobs,
+                    TotalApplications = totalApplications,
+                    TotalRecruiters = totalRecruiters,
+                    TotalCandidates = totalCandidates,
+                    TotalInterviews = totalInterviews,
+                    PendingApplications = pendingApplications,
+                    SelectedCandidates = selectedApplications,
+                    RejectedCandidates = rejectedApplications
+                };
+            }
+
+            int? recruiterCompanyId = null;
             int recruiterJobs = 0;
             int recruiterApps = 0;
             int recruiterInterviews = 0;
@@ -52,14 +71,28 @@ namespace backend.Controllers
             int recruiterSelected = 0;
             int recruiterRejected = 0;
 
-            if (role == "Recruiter")
+            if (!isAdmin)
             {
-                recruiterJobs = await _context.Jobs.CountAsync(j => j.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && j.RecruiterId == userId.Value));
-                recruiterApps = await _context.Applications.CountAsync(a => a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value));
-                recruiterInterviews = await _context.Interviews.CountAsync(i => i.Application!.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && i.Application!.Job!.RecruiterId == userId.Value));
-                recruiterPending = await _context.Applications.CountAsync(a => (a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value)) && (a.Status == "Applied" || a.Status == "Reviewing"));
-                recruiterSelected = await _context.Applications.CountAsync(a => (a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value)) && (a.Status == "Offered" || a.Status == "Selected"));
-                recruiterRejected = await _context.Applications.CountAsync(a => (a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value)) && a.Status == "Rejected");
+                var recruiter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
+                recruiterCompanyId = recruiter?.CompanyId;
+
+                recruiterJobs = await _context.Jobs.CountAsync(j =>
+                    (recruiterCompanyId != null && j.CompanyId == recruiterCompanyId) || j.RecruiterId == userId.Value);
+                recruiterApps = await _context.Applications.CountAsync(a =>
+                    (recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value);
+                recruiterInterviews = await _context.Interviews.CountAsync(i =>
+                    i.InterviewerId == userId.Value ||
+                    (recruiterCompanyId != null && i.Application!.CompanyId == recruiterCompanyId) ||
+                    i.Application!.Job!.RecruiterId == userId.Value);
+                recruiterPending = await _context.Applications.CountAsync(a =>
+                    ((recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value) &&
+                    (a.Status == "Applied" || a.Status == "Reviewing"));
+                recruiterSelected = await _context.Applications.CountAsync(a =>
+                    ((recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value) &&
+                    (a.Status == "Offered" || a.Status == "Selected"));
+                recruiterRejected = await _context.Applications.CountAsync(a =>
+                    ((recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value) &&
+                    a.Status == "Rejected");
             }
 
             // Monthly applications trend (last 6 months)
@@ -74,7 +107,7 @@ namespace backend.Controllers
             foreach (var m in monthlyTrend)
             {
                 int count = 0;
-                if (role == "Admin")
+                if (isAdmin)
                 {
                     count = await _context.Applications
                         .CountAsync(a => a.AppliedAt.Year == m.Year && a.AppliedAt.Month == m.MonthNum);
@@ -82,7 +115,8 @@ namespace backend.Controllers
                 else
                 {
                     count = await _context.Applications
-                        .CountAsync(a => (a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value)) && a.AppliedAt.Year == m.Year && a.AppliedAt.Month == m.MonthNum);
+                        .CountAsync(a => ((recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value) &&
+                                         a.AppliedAt.Year == m.Year && a.AppliedAt.Month == m.MonthNum);
                 }
 
                 trendData.Add(new { month = m.Month, count = count });
@@ -90,18 +124,8 @@ namespace backend.Controllers
 
             return Ok(new
             {
-                Global = new
-                {
-                    TotalJobs = totalJobs,
-                    TotalApplications = totalApplications,
-                    TotalRecruiters = totalRecruiters,
-                    TotalCandidates = totalCandidates,
-                    TotalInterviews = totalInterviews,
-                    PendingApplications = pendingApplications,
-                    SelectedCandidates = selectedApplications,
-                    RejectedCandidates = rejectedApplications
-                },
-                Recruiter = role == "Recruiter" ? new
+                Global = globalStats,
+                Recruiter = !isAdmin ? new
                 {
                     TotalJobs = recruiterJobs,
                     TotalApplications = recruiterApps,
@@ -121,6 +145,7 @@ namespace backend.Controllers
             var userId = GetUserId();
             if (!userId.HasValue) return Unauthorized(new { message = "Session expired or invalid user context." });
             var role = GetUserRole();
+            bool isAdmin = User.IsInRole("Admin") || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
 
             var recruiter = await _context.Users
                 .AsNoTracking()
@@ -132,11 +157,11 @@ namespace backend.Controllers
             IQueryable<Application> appsQuery = _context.Applications.AsNoTracking().Include(a => a.Job);
             IQueryable<Interview> interviewsQuery = _context.Interviews.AsNoTracking().Include(i => i.Application);
 
-            if (role == "Recruiter")
+            if (!isAdmin)
             {
-                jobsQuery = jobsQuery.Where(j => j.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && j.RecruiterId == userId.Value));
-                appsQuery = appsQuery.Where(a => a.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && a.Job!.RecruiterId == userId.Value));
-                interviewsQuery = interviewsQuery.Where(i => i.Application!.CompanyId == recruiterCompanyId || (recruiterCompanyId == null && i.Application!.Job!.RecruiterId == userId.Value));
+                jobsQuery = jobsQuery.Where(j => (recruiterCompanyId != null && j.CompanyId == recruiterCompanyId) || j.RecruiterId == userId.Value);
+                appsQuery = appsQuery.Where(a => (recruiterCompanyId != null && a.CompanyId == recruiterCompanyId) || a.Job!.RecruiterId == userId.Value);
+                interviewsQuery = interviewsQuery.Where(i => i.InterviewerId == userId.Value || (recruiterCompanyId != null && i.Application!.CompanyId == recruiterCompanyId) || i.Application!.Job!.RecruiterId == userId.Value);
             }
 
             var totalJobs = await jobsQuery.CountAsync();

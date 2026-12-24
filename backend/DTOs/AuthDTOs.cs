@@ -45,6 +45,7 @@ namespace backend.DTOs
         public string[] Skills { get; set; } = Array.Empty<string>();
         public int ExperienceYears { get; set; }
         public string ResumePath { get; set; } = string.Empty;
+        public bool HasProfilePhoto { get; set; }
         public string Education { get; set; } = string.Empty;
         public string AI_Summary { get; set; } = string.Empty;
 
@@ -89,4 +90,29 @@ namespace backend.DTOs
         public string? City { get; set; }
         public string? Country { get; set; }
     }
+
+    public class ChangePasswordRequest
+    {
+        [Required]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required, MinLength(6)]
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
+
+    public class OAuthLoginRequest
+    {
+        [Required]
+        public string Provider { get; set; } = string.Empty;
+
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Name { get; set; } = string.Empty;
+
+        public string Role { get; set; } = "Candidate";
+    }
+
 }

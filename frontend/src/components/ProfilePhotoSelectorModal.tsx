@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, RotateCw, ZoomIn, ZoomOut, RefreshCw, Check, AlertCircle, Image as ImageIcon } from 'lucide-react';
 import { t } from '../i18n';
-import { apiRequest } from '../api';
+import { apiRequest, setOwnProfilePhotoBlob } from '../api';
 
 interface ProfilePhotoSelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentPhoto: string | null;
-  onSelectPhoto: (photoUrl: string) => void;
+  onSelectPhoto: (photoBlob: Blob) => void;
 }
 
 interface FilterOption {
@@ -35,7 +35,6 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
   currentPhoto,
   onSelectPhoto
 }) => {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageSrc, setImageSrc] = useState<string | null>(currentPhoto || null);
   const [zoom, setZoom] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
@@ -50,6 +49,33 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const previewObjectUrlRef = useRef<string | null>(null);
+
+  const revokePreviewObjectUrl = () => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
+      previewObjectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      if (!previewObjectUrlRef.current) {
+        setImageSrc(currentPhoto || null);
+      }
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    } else {
+      revokePreviewObjectUrl();
+      setImageSrc(null);
+    }
+  }, [isOpen, currentPhoto]);
+
+  useEffect(() => {
+    return () => {
+      revokePreviewObjectUrl();
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -71,8 +97,9 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
         return;
       }
 
-      setSelectedFile(file);
+      revokePreviewObjectUrl();
       const url = URL.createObjectURL(file);
+      previewObjectUrlRef.current = url;
       setImageSrc(url);
       handleReset();
     }
@@ -107,8 +134,8 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
     setIsDragging(false);
   };
 
-  // Render Processed 1:1 Canvas Image
-  const generateProcessedBase64 = (): Promise<string> => {
+  // Render Processed 1:1 Canvas Image as Blob (no base64 persistence)
+  const generateProcessedBlob = (): Promise<Blob> => {
     return new Promise((resolve, reject) => {
       if (!imageSrc) {
         reject('No image source');
@@ -116,7 +143,9 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
       }
 
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (imageSrc.startsWith('http://') || imageSrc.startsWith('https://')) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => {
         const canvas = document.createElement('canvas');
         const outputSize = 400; // 1:1 High Quality Avatar Resolution
@@ -156,8 +185,17 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
 
         ctx.restore();
 
-        const base64Data = canvas.toDataURL('image/jpeg', 0.92);
-        resolve(base64Data);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject('Failed to process image output.');
+              return;
+            }
+            resolve(blob);
+          },
+          'image/jpeg',
+          0.92
+        );
       };
 
       img.onerror = () => reject('Failed to load image');
@@ -186,36 +224,40 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
     }
 
     try {
-      // 1. Process 1:1 Canvas Output
-      const processedBase64 = await generateProcessedBase64();
-
-      // 2. Validate via Backend API if file selected
-      if (selectedFile) {
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-        
-        const { error } = await apiRequest('/auth/profile/photo', 'POST', formData, true);
-        if (error) {
-          setErrorMsg(error || 'Image size must be 5 MB or less.');
-          setIsSaving(false);
-          return;
-        }
+      // 1. Render processed 1:1 cropped/filtered Canvas Blob
+      const processedBlob = await generateProcessedBlob();
+      if (processedBlob.size > 5 * 1024 * 1024) {
+        setErrorMsg('Image size must be 5 MB or less.');
+        setIsSaving(false);
+        return;
       }
 
-      // 3. Store per-user isolated base64 photo
-      const storageKey = `profilePhoto_${userId}`;
+      // 2. Upload cropped Canvas output to authenticated backend storage
+      const formData = new FormData();
+      formData.append('file', processedBlob, 'profile-photo.jpg');
+
+      const { error } = await apiRequest('/auth/profile/photo', 'POST', formData, true);
+      if (error) {
+        setErrorMsg(error || 'Failed to upload profile photo.');
+        setIsSaving(false);
+        return;
+      }
+
+      // 3. Purge any legacy base64 photo keys in localStorage and update in-memory Blob cache
+      localStorage.removeItem(`profilePhoto_${userId}`);
       localStorage.removeItem('candidatePhoto');
       localStorage.removeItem('profilePhoto');
       localStorage.removeItem('avatar');
-      localStorage.setItem(storageKey, processedBase64);
+      setOwnProfilePhotoBlob(processedBlob);
 
-      // 4. Notify components
+      // 4. Notify components without storing base64
+      onSelectPhoto(processedBlob);
       window.dispatchEvent(new Event('profile-photo-updated'));
-      onSelectPhoto(processedBase64);
 
       setSuccessMsg('Profile photo updated successfully!');
       setTimeout(() => {
         setIsSaving(false);
+        revokePreviewObjectUrl();
         onClose();
       }, 600);
 

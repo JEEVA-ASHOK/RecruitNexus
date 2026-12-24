@@ -10,74 +10,15 @@ namespace backend.Data
 {
     public static class DatabaseSeeder
     {
-        public static void Seed(RecruitmentDbContext context)
+        public static void Seed(RecruitmentDbContext context, bool isDevelopment = false)
         {
-            // Run raw column addition for existing databases (backward compatibility)
-            try
+            // Demo accounts, sample companies, and backfill mutations must only run in Development
+            if (!isDevelopment)
             {
-                context.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Companies (Id INT AUTO_INCREMENT PRIMARY KEY, Name VARCHAR(255) NOT NULL)");
-            }
-            catch
-            {
-                try
-                {
-                    context.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Companies (Id INTEGER PRIMARY KEY AUTOINCREMENT, Name VARCHAR(255) NOT NULL)");
-                }
-                catch {}
-            }
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Companies ADD COLUMN Logo VARCHAR(2048) DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Companies ADD COLUMN Industry VARCHAR(255) DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Companies ADD COLUMN Website VARCHAR(255) DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Companies ADD COLUMN Location VARCHAR(255) DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Companies ADD COLUMN About TEXT DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN Education VARCHAR(255) DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN FirstName VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN LastName VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN Gender VARCHAR(50) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN DateOfBirth VARCHAR(50) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN PhoneNumber VARCHAR(50) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN Address VARCHAR(512) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN City VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Profiles ADD COLUMN Country VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Users ADD COLUMN CompanyId INT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Users ADD COLUMN PasswordResetToken VARCHAR(512) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Users ADD COLUMN ResetTokenExpiry DATETIME NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Jobs ADD COLUMN CompanyId INT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Jobs ADD COLUMN CompanyName TEXT DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Jobs ADD COLUMN ApplicationDeadline DATETIME NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Applications ADD COLUMN CompanyId INT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Applications ADD COLUMN RecruiterNotes TEXT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Applications ADD COLUMN OfferLetterContent TEXT DEFAULT '' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Applications ADD COLUMN OfferStatus VARCHAR(50) DEFAULT 'None' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN HrName VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN HrEmail VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN HrPhone VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN CompanyName VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN OfficeAddress VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN Venue VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN ReportingTime VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN DressCode VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN RequiredDocuments VARCHAR(255) NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN CandidateConfirmation VARCHAR(50) DEFAULT 'Pending' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN ResultStatus VARCHAR(50) DEFAULT 'Pending' NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN Feedback TEXT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN Remarks TEXT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN ReminderSent BOOLEAN DEFAULT 0 NOT NULL"); } catch {}
-            try { context.Database.ExecuteSqlRaw("ALTER TABLE Interviews ADD COLUMN ReminderSent INT DEFAULT 0 NOT NULL"); } catch {}
-            try
-            {
-                context.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS SavedJobs (Id INT AUTO_INCREMENT PRIMARY KEY, CandidateId INT NOT NULL, JobId INT NOT NULL, SavedAt DATETIME NOT NULL, FOREIGN KEY(CandidateId) REFERENCES Users(Id) ON DELETE CASCADE, FOREIGN KEY(JobId) REFERENCES Jobs(Id) ON DELETE CASCADE)");
-            }
-            catch
-            {
-                try
-                {
-                    context.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS SavedJobs (Id INTEGER PRIMARY KEY AUTOINCREMENT, CandidateId INTEGER NOT NULL, JobId INTEGER NOT NULL, SavedAt DATETIME NOT NULL, FOREIGN KEY(CandidateId) REFERENCES Users(Id) ON DELETE CASCADE, FOREIGN KEY(JobId) REFERENCES Jobs(Id) ON DELETE CASCADE)");
-                }
-                catch {}
+                return;
             }
 
-            // Ensure companies are populated
+            // Ensure companies are populated in Development
             if (!context.Companies.Any())
             {
                 var seededCompanies = new List<Company>

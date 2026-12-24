@@ -917,7 +917,9 @@ export const CandidateProfessionalProfile: React.FC<CandidateProfessionalProfile
               <div>
                 <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1E40AF' }}>Resume Attachment</div>
                 <div style={{ fontSize: '0.82rem', color: '#1D4ED8' }}>
-                  {profileData?.resumePath ? `Attachment: ${profileData.resumePath}` : 'No resume PDF currently attached.'}
+                  {profileData?.resumePath
+                    ? `Uploaded ${(profileData.resumePath.split('.').pop() || 'PDF').toUpperCase()} resume attached`
+                    : 'No resume document currently attached.'}
                 </div>
               </div>
             </div>

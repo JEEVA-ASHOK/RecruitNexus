@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { apiRequest } from '../api';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { apiRequest, fetchOwnProfilePhotoBlob } from '../api';
 import { User, FileText, CheckCircle, Briefcase, Camera, Award, Bell, Clock, Calendar } from 'lucide-react';
 import { t } from '../i18n';
 import { useLanguage } from '../context/LanguageContext';
@@ -55,6 +55,21 @@ export const CandidateDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'applications' | 'history' | 'onboarding' | 'ats' | 'simulated_interview'>('overview');
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const profilePhotoUrlRef = useRef<string | null>(null);
+
+  const applyProfilePhotoBlob = useCallback((blob: Blob | null) => {
+    if (profilePhotoUrlRef.current) {
+      URL.revokeObjectURL(profilePhotoUrlRef.current);
+      profilePhotoUrlRef.current = null;
+    }
+    if (blob) {
+      const nextUrl = URL.createObjectURL(blob);
+      profilePhotoUrlRef.current = nextUrl;
+      setProfilePhoto(nextUrl);
+    } else {
+      setProfilePhoto(null);
+    }
+  }, []);
 
   const [onboardingData, setOnboardingData] = useState<any>(null);
   const [loadingOnboardingData, setLoadingOnboardingData] = useState(false);
@@ -222,27 +237,38 @@ export const CandidateDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-    const loadStoredPhoto = () => {
-      const uJson = localStorage.getItem('user');
-      const uObj = uJson ? JSON.parse(uJson) : null;
-      const uId = uObj?.id || uObj?.userId;
+    let active = true;
+    const uJson = localStorage.getItem('user');
+    const uObj = uJson ? JSON.parse(uJson) : null;
+    const uId = uObj?.id || uObj?.userId;
 
-      // Purge legacy un-scoped global photo keys
-      localStorage.removeItem('candidatePhoto');
-      localStorage.removeItem('profilePhoto');
-      localStorage.removeItem('avatar');
+    // Purge any legacy localStorage base64 photo keys
+    localStorage.removeItem('candidatePhoto');
+    localStorage.removeItem('profilePhoto');
+    localStorage.removeItem('avatar');
+    if (uId) {
+      localStorage.removeItem(`profilePhoto_${uId}`);
+    }
 
-      if (uId) {
-        const stored = localStorage.getItem(`profilePhoto_${uId}`);
-        setProfilePhoto(stored || null);
-      } else {
-        setProfilePhoto(null);
+    const loadStoredPhoto = async () => {
+      if (!uId) {
+        if (active) applyProfilePhotoBlob(null);
+        return;
       }
+
+      const blob = await fetchOwnProfilePhotoBlob();
+      if (!active) return;
+      applyProfilePhotoBlob(blob);
     };
+
     loadStoredPhoto();
     window.addEventListener('profile-photo-updated', loadStoredPhoto);
-    return () => window.removeEventListener('profile-photo-updated', loadStoredPhoto);
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener('profile-photo-updated', loadStoredPhoto);
+      applyProfilePhotoBlob(null);
+    };
+  }, [applyProfilePhotoBlob]);
 
   const fetchOnboardingData = async (appId?: number) => {
     const targetApp = applications.find(a => a.status === 'Offered' || a.status === 'Shortlisted') || applications[0];
@@ -477,7 +503,7 @@ export const CandidateDashboard: React.FC = () => {
             className={`btn-secondary ${activeTab === 'ats' ? 'active' : ''}`}
             style={{ fontSize: '0.85rem', padding: '8px 16px', borderRadius: '8px', color: activeTab === 'ats' ? '#2563EB' : '#4B5563', fontWeight: 600 }}
           >
-            🎯 AI Resume Analyzer
+            🎯 {t('candidate.resume_analyzer')}
           </button>
           <button
             onClick={() => {
@@ -486,7 +512,7 @@ export const CandidateDashboard: React.FC = () => {
             className={`btn-secondary ${activeTab === 'simulated_interview' ? 'active' : ''}`}
             style={{ fontSize: '0.85rem', padding: '8px 16px', borderRadius: '8px', color: activeTab === 'simulated_interview' ? '#2563EB' : '#4B5563', fontWeight: 600 }}
           >
-            🎙️ AI Interview Simulator ({interviews.length})
+            🎙️ {t('candidate.interview_simulator')} ({interviews.length})
           </button>
           <button
             onClick={() => {
@@ -496,7 +522,7 @@ export const CandidateDashboard: React.FC = () => {
             className={`btn-secondary ${activeTab === 'onboarding' ? 'active' : ''}`}
             style={{ fontSize: '0.85rem', padding: '8px 16px', borderRadius: '8px' }}
           >
-            🚀 Pre-Joining & Onboarding
+            🚀 {t('candidate.onboarding')}
           </button>
         </div>
       </div>
@@ -588,7 +614,7 @@ export const CandidateDashboard: React.FC = () => {
                 </h3>
                 <p style={{ margin: 0, fontSize: '0.9rem', color: '#4B5563' }}>
                   {profile?.resumePath ? (
-                    <span>Current File: <strong style={{ color: '#2563EB' }}>{profile.resumePath}</strong> (PDF, DOCX, TXT max 5 MB)</span>
+                    <span>Resume Status: <strong style={{ color: '#2563EB' }}>Uploaded ({(profile.resumePath.split('.').pop() || 'DOCUMENT').toUpperCase()} document)</strong> (PDF, DOCX, TXT max 5 MB)</span>
                   ) : (
                     <span style={{ color: '#9CA3AF', fontStyle: 'italic' }}>No resume uploaded yet (PDF, DOCX, TXT max 5 MB supported)</span>
                   )}
@@ -1515,7 +1541,7 @@ export const CandidateDashboard: React.FC = () => {
         isOpen={photoModalOpen}
         onClose={() => setPhotoModalOpen(false)}
         currentPhoto={profilePhoto}
-        onSelectPhoto={(photoUrl) => setProfilePhoto(photoUrl)}
+        onSelectPhoto={(photoBlob) => applyProfilePhotoBlob(photoBlob)}
       />
 
       <PersonalInformationModal

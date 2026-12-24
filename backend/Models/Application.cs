@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace backend.Models
@@ -14,7 +15,11 @@ namespace backend.Models
         public User? Candidate { get; set; }
 
         public string? CoverLetter { get; set; } = string.Empty;
+
+        [MaxLength(512)]
         public string? ResumePath { get; set; } = string.Empty;
+
+        [MaxLength(64)]
         public string? Status { get; set; } = "Applied"; // Applied, Reviewing, Interviewing, Offered, Rejected
         
         public int MatchingScore { get; set; } = 0;
@@ -26,6 +31,8 @@ namespace backend.Models
 
         public string? RecruiterNotes { get; set; } = string.Empty;
         public string? OfferLetterContent { get; set; } = string.Empty;
+
+        [MaxLength(64)]
         public string? OfferStatus { get; set; } = "None"; // None, Pending, Accepted, Rejected
  
         // Navigation properties
