@@ -72,7 +72,7 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({ currentStatus, i
           return (
             <React.Fragment key={step.key}>
               {/* Step bubble */}
-              <div style={styles.stepWrapper}>
+              <div className="stagger-card" style={{ ...styles.stepWrapper, animationDelay: `${idx * 65}ms` }}>
                 <div style={bubbleStyle}>{icon}</div>
                 <span style={{ ...styles.label, color: labelColor }}>{step.label}</span>
               </div>
@@ -140,7 +140,7 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     fontWeight: 'bold',
-    transition: 'all 0.2s ease',
+    transition: 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease',
   },
   bubbleCompleted: {
     backgroundColor: '#16A34A',
@@ -150,6 +150,7 @@ const styles = {
     backgroundColor: '#EFF6FF',
     border: '2px solid #2563EB',
     color: '#2563EB',
+    boxShadow: '0 0 0 4px rgba(37, 99, 235, 0.14)',
   },
   bubbleFuture: {
     backgroundColor: '#F8FAFC',
@@ -159,13 +160,14 @@ const styles = {
   bubbleRejected: {
     backgroundColor: '#DC2626',
     color: '#FFFFFF',
+    boxShadow: '0 0 0 4px rgba(220, 38, 38, 0.14)',
   },
   connector: {
     flex: 1,
     height: '2px',
     minWidth: '20px',
     marginTop: '-24px',
-    transition: 'all 0.2s ease',
+    transition: 'background-color 0.35s ease, transform 0.35s ease',
   },
   label: {
     fontSize: '0.75rem',

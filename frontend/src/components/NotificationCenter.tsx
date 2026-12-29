@@ -227,7 +227,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div style={styles.dropdown} className="glass-panel">
+        <div style={styles.dropdown} className="glass-panel animate-modal">
           <div style={styles.header}>
             <span style={styles.headerTitle}>Notifications</span>
             {unreadCount > 0 && (
@@ -241,13 +241,15 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
             {notifications.length === 0 ? (
               <div style={styles.empty}>No notifications yet.</div>
             ) : (
-              notifications.map((n) => (
+              notifications.map((n, idx) => (
                 <div 
                   key={n.id} 
+                  className="stagger-card"
                   style={{
                     ...styles.item,
-                    backgroundColor: n.unread ? 'rgba(0, 242, 254, 0.03)' : 'transparent',
-                    borderLeft: n.unread ? '3px solid var(--accent-cyan)' : '3px solid transparent'
+                    animationDelay: `${Math.min(idx, 6) * 35}ms`,
+                    backgroundColor: n.unread ? 'rgba(37, 99, 235, 0.04)' : 'transparent',
+                    borderLeft: n.unread ? '3px solid #2563EB' : '3px solid transparent'
                   }}
                 >
                   <div style={styles.itemHeader}>
@@ -332,6 +334,7 @@ const styles = {
     top: '46px',
     right: '0',
     width: '320px',
+    maxWidth: 'calc(100vw - 32px)',
     maxHeight: '400px',
     overflowY: 'auto' as const,
     zIndex: 9999,
@@ -342,6 +345,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column' as const,
     padding: '0',
+    transformOrigin: 'top right',
   },
   header: {
     display: 'flex',
@@ -379,7 +383,7 @@ const styles = {
     display: 'flex',
     flexDirection: 'column' as const,
     gap: '4px',
-    transition: 'background-color 0.2s ease',
+    transition: 'background-color 0.25s ease, border-color 0.25s ease',
   },
   itemHeader: {
     display: 'flex',

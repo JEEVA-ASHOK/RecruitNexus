@@ -1051,7 +1051,7 @@ export const RecruiterDashboard: React.FC = () => {
 
       {/* RECRUITER ANALYTICS DASHBOARD TAB */}
       {activeTab === 'analytics' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
           
           {/* Header Banner */}
           <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', padding: '24px', borderRadius: '16px', borderLeft: '4px solid #2563EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
@@ -1372,7 +1372,7 @@ export const RecruiterDashboard: React.FC = () => {
       )}
 
       {activeTab === 'jobs' && (
-        <div style={styles.grid}>
+        <div className="tab-fade-in" style={styles.grid}>
           {/* Post Job Form */}
           <div className="glass-panel" style={styles.card}>
             <div style={styles.cardHeader}>
@@ -1526,7 +1526,7 @@ export const RecruiterDashboard: React.FC = () => {
       )}
 
       {activeTab === 'applications' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Summary Cards */}
           <div style={styles.statsGrid}>
             <DashboardCard
@@ -1928,7 +1928,7 @@ export const RecruiterDashboard: React.FC = () => {
       )}
 
       {activeTab === 'interviews' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* Header & View Switcher */}
           <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', padding: '24px', borderRadius: '16px', borderLeft: '4px solid #2563EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
@@ -2222,7 +2222,7 @@ export const RecruiterDashboard: React.FC = () => {
 
       {/* ADMIN CONSOLE VIEW */}
       {activeTab === 'admin' && isAdmin && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Company-wise statistics table */}
           <div className="glass-panel" style={styles.card}>
             <div style={styles.cardHeader}>
@@ -2339,7 +2339,7 @@ export const RecruiterDashboard: React.FC = () => {
 
       {/* INTERVIEW CALENDAR VIEW */}
       {activeTab === 'calendar' && (
-        <div className="glass-panel" style={{ ...styles.card, padding: '24px' }}>
+        <div className="glass-panel tab-fade-in" style={{ ...styles.card, padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Calendar size={22} color="#f59e0b" />
@@ -2841,7 +2841,7 @@ export const RecruiterDashboard: React.FC = () => {
 
       {/* COMPANY PROFILE TAB PANEL */}
       {activeTab === 'company' && (
-        <div style={styles.grid}>
+        <div className="tab-fade-in" style={styles.grid}>
           <div className="glass-panel" style={{ ...styles.card, flex: 1, padding: '24px' }}>
             <div style={styles.cardHeader}>
               <Briefcase size={20} color="#10b981" />
@@ -3416,7 +3416,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* AI ONBOARDING PREVIEW MODAL */}
       {onboardingModalApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '820px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="glass-panel animate-modal" style={{ ...styles.modalContent, maxWidth: '820px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>🚀 AI Employee Onboarding Package</span>
@@ -3429,9 +3429,11 @@ export const RecruiterDashboard: React.FC = () => {
             </div>
 
             {loadingOnboarding ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: '#8b5cf6' }}>
-                <div style={{ fontSize: '1.5rem', marginBottom: '12px' }}>⚡ Synthesizing AI Onboarding & Pre-Joining Plan...</div>
-                <div style={{ fontSize: '0.85rem', color: '#6B7280' }}>Generating 30/60/90 Day Goals, First Day Agenda & Welcome Kit</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px 8px' }}>
+                <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#8b5cf6' }}>⚡ Synthesizing AI Onboarding & Pre-Joining Plan...</div>
+                <div className="skeleton-shimmer" style={{ width: '100%', height: '72px' }} />
+                <div className="skeleton-shimmer" style={{ width: '92%', height: '48px' }} />
+                <div className="skeleton-shimmer" style={{ width: '80%', height: '48px' }} />
               </div>
             ) : onboardingResult ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '14px' }}>
@@ -3568,7 +3570,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* ATS Resume Analysis Modal */}
       {atsModalApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="glass-panel animate-modal" style={{ ...styles.modalContent, maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={styles.modalHeader}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#111827', fontWeight: 800 }}>
@@ -3587,8 +3589,16 @@ export const RecruiterDashboard: React.FC = () => {
             </div>
 
             {loadingAtsModal ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: '#2563EB' }}>
-                <div style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>Evaluating candidate resume against job requirements...</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px 8px' }}>
+                <div style={{ fontSize: '1rem', fontWeight: 700, color: '#2563EB' }}>Evaluating candidate resume against job requirements...</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                  <div className="skeleton-shimmer" style={{ width: '80px', height: '80px', borderRadius: '50%', flexShrink: 0 }} />
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div className="skeleton-shimmer" style={{ width: '60%', height: '18px' }} />
+                    <div className="skeleton-shimmer" style={{ width: '90%', height: '14px' }} />
+                  </div>
+                </div>
+                <div className="skeleton-shimmer" style={{ width: '100%', height: '90px' }} />
               </div>
             ) : atsAnalysisData ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginTop: '16px' }}>

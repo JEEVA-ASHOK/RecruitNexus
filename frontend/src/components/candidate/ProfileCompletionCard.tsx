@@ -3,6 +3,7 @@ import { Award, AlertTriangle, CheckCircle, ChevronRight, UserCheck, Layers, Fil
 import { ProfileSectionProgress, getProfileStatusMessage } from '../../utils/profileCompletion';
 import { t } from '../../i18n';
 import { useLanguage } from '../../context/LanguageContext';
+import { useCountUp } from '../../hooks/useCountUp';
 
 interface ProfileCompletionCardProps {
   percentage: number;
@@ -25,6 +26,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
 }) => {
   const { language } = useLanguage();
   const [showSectionBreakdown, setShowSectionBreakdown] = useState(false);
+  const animatedPercentage = useCountUp(percentage);
 
   const getStatusColor = () => {
     if (percentage >= 100) return '#16A34A'; // Green
@@ -77,17 +79,17 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
         </div>
 
         <div style={styles.scoreBadge}>
-          <span style={{ fontSize: '1.25rem', fontWeight: 800, color: statusColor }}>{percentage}%</span>
+          <span style={{ fontSize: '1.25rem', fontWeight: 800, color: statusColor, fontVariantNumeric: 'tabular-nums' }}>{animatedPercentage}%</span>
         </div>
       </div>
 
       {/* Progress Bar */}
       <div style={styles.progressTrack}>
         <div 
-          style={{ 
-            ...styles.progressBar, 
-            width: `${percentage}%`, 
-            background: statusColor 
+          style={{
+            ...styles.progressBar,
+            width: `${animatedPercentage}%`,
+            background: statusColor
           }} 
         />
       </div>
@@ -264,7 +266,7 @@ const styles: Record<string, React.CSSProperties> = {
   progressBar: {
     height: '100%',
     borderRadius: '5px',
-    transition: 'width 0.4s ease-in-out',
+    transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease',
   },
   warningCard: {
     background: '#FFFBEB',

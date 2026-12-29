@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { apiRequest } from '../api';
+import { useCountUp } from '../hooks/useCountUp';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { CompanyOrbitSphere } from '../components/CompanyOrbitSphere';
 import { 
@@ -46,6 +47,11 @@ export const LandingPage: React.FC = () => {
 
   const [featuredJobs, setFeaturedJobs] = useState<Job[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
+
+  const animActiveJobs = useCountUp(stats?.activeJobs ?? 0);
+  const animCompanies = useCountUp(stats?.hiringCompanies ?? 0);
+  const animCandidates = useCountUp(stats?.qualifiedCandidates ?? 0);
+  const animAccuracy = useCountUp(stats?.aiMatchAccuracy ?? 0);
 
   const heroSlides = [
     {
@@ -462,26 +468,26 @@ export const LandingPage: React.FC = () => {
         {/* 3. PLATFORM STATISTICS ROW */}
         <div style={styles.statsGrid}>
           <div style={styles.statCard}>
-            <span style={styles.statNumber}>
-              {loadingStats ? '...' : formatStatNumber(stats?.activeJobs)}
+            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+              {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.activeJobs != null ? formatStatNumber(animActiveJobs) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Active Job Openings</span>
           </div>
           <div style={styles.statCard}>
-            <span style={styles.statNumber}>
-              {loadingStats ? '...' : formatStatNumber(stats?.hiringCompanies)}
+            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+              {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.hiringCompanies != null ? formatStatNumber(animCompanies) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Hiring Companies</span>
           </div>
           <div style={styles.statCard}>
-            <span style={styles.statNumber}>
-              {loadingStats ? '...' : formatStatNumber(stats?.qualifiedCandidates)}
+            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+              {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.qualifiedCandidates != null ? formatStatNumber(animCandidates) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Qualified Candidates</span>
           </div>
           <div style={styles.statCard}>
-            <span style={styles.statNumber}>
-              {loadingStats ? '...' : formatStatNumber(stats?.aiMatchAccuracy, true)}
+            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+              {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.aiMatchAccuracy != null ? formatStatNumber(animAccuracy, true) : 'N/A'}
             </span>
             <span style={styles.statLabel}>AI Match Accuracy</span>
           </div>
@@ -536,8 +542,8 @@ export const LandingPage: React.FC = () => {
           </div>
         ) : featuredJobs.length > 0 ? (
           <div style={styles.jobsGrid}>
-            {featuredJobs.map((job) => (
-              <div key={job.id} style={styles.jobCard}>
+            {featuredJobs.map((job, idx) => (
+              <div key={job.id} className="interactive-card stagger-card" style={{ ...styles.jobCard, animationDelay: `${Math.min(idx, 6) * 50}ms` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                   <div>
                     <h3 style={styles.jobTitle}>{job.title}</h3>

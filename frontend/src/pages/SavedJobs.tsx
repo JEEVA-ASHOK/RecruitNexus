@@ -231,7 +231,7 @@ export const SavedJobs: React.FC = () => {
                 No saved jobs match "{searchQuery}".
               </div>
             ) : (
-              filteredJobs.map(job => {
+              filteredJobs.map((job, idx) => {
                 const isActive = selectedJob?.id === job.id;
                 const applied = hasApplied(job.id);
 
@@ -239,7 +239,7 @@ export const SavedJobs: React.FC = () => {
                   <div
                     key={job.id}
                     onClick={() => handleSelectJob(job)}
-                    className="glass-panel"
+                    className="glass-panel interactive-card stagger-card"
                     style={{
                       padding: '18px 20px',
                       borderRadius: '14px',
@@ -247,7 +247,8 @@ export const SavedJobs: React.FC = () => {
                       border: isActive ? '2px solid #2563EB' : '1px solid #E2E8F0',
                       cursor: 'pointer',
                       boxShadow: isActive ? '0 4px 14px rgba(37, 99, 235, 0.12)' : 'none',
-                      transition: 'all 0.15s ease'
+                      transition: 'all 0.2s ease',
+                      animationDelay: `${Math.min(idx, 8) * 45}ms`,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>

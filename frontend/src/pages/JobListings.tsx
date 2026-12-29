@@ -709,9 +709,10 @@ export const JobListings: React.FC = () => {
 
                     <div
                       onClick={() => handleSelectJob(job)}
-                      className="glass-panel"
+                      className="glass-panel interactive-card stagger-card"
                       style={{
                         ...styles.jobCard,
+                        animationDelay: `${Math.min(idx, 8) * 45}ms`,
                         borderColor: isActive ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.06)',
                         boxShadow: isActive ? '0 0 15px rgba(0, 242, 254, 0.15)' : 'none',
                       }}

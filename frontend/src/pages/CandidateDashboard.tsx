@@ -10,6 +10,7 @@ import { ProfileCompletionCard } from '../components/candidate/ProfileCompletion
 import { CandidateProfessionalProfile } from '../components/candidate/CandidateProfessionalProfile';
 import { RecentlyViewedJobsWidget } from '../components/candidate/RecentlyViewedJobsWidget';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { useCountUp } from '../hooks/useCountUp';
 import { calculateProfileCompletion } from '../utils/profileCompletion';
 
 interface Application {
@@ -431,11 +432,15 @@ export const CandidateDashboard: React.FC = () => {
     }
   };
 
+  const highestScore = applications.reduce((max, a) => (a.matchingScore > max ? a.matchingScore : max), 0);
+  const animatedAppsCount = useCountUp(applications.length);
+  const animatedInterviewsCount = useCountUp(interviews.length);
+  const animatedHighestScore = useCountUp(highestScore);
+  const animatedAtsScore = useCountUp(atsAnalysis?.atsScore ?? 0);
+
   if (loading) {
     return <LoadingSpinner fullPage />;
   }
-
-  const highestScore = applications.reduce((max, a) => (a.matchingScore > max ? a.matchingScore : max), 0);
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '30px 20px' }}>
@@ -525,7 +530,7 @@ export const CandidateDashboard: React.FC = () => {
       </div>
 
       {activeTab === 'overview' && (
-        <>
+        <div className="tab-fade-in">
           {(() => {
             const { percentage, missingFields, sections, statusMessage } = getProfileCompletionDetails();
             return (
@@ -551,34 +556,34 @@ export const CandidateDashboard: React.FC = () => {
 
           {/* Top Metrics Row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '24px' }}>
-            <div className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(59,130,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3b82f6' }}>
+            <div className="glass-panel interactive-card" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div className="card-icon-badge" style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(59,130,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3b82f6' }}>
                 <FileText size={24} />
               </div>
               <div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t('candidate.applied_jobs')}</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>{applications.length}</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{animatedAppsCount}</div>
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a855f7' }}>
+            <div className="glass-panel interactive-card" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div className="card-icon-badge" style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a855f7' }}>
                 <Calendar size={24} />
               </div>
               <div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t('candidate.upcoming_interviews')}</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>{interviews.length}</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{animatedInterviewsCount}</div>
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22c55e' }}>
+            <div className="glass-panel interactive-card" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div className="card-icon-badge" style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22c55e' }}>
                 <Award size={24} />
               </div>
               <div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t('candidate.best_fit_score')}</div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: highestScore > 0 ? '#22c55e' : '#9CA3AF' }}>
-                  {highestScore > 0 ? `${highestScore}%` : 'N/A'}
+                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: highestScore > 0 ? '#22c55e' : '#9CA3AF', fontVariantNumeric: 'tabular-nums' }}>
+                  {highestScore > 0 ? `${animatedHighestScore}%` : 'N/A'}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: '#6B7280', marginTop: '2px' }}>
                   Highest AI match across your applications
@@ -661,11 +666,11 @@ export const CandidateDashboard: React.FC = () => {
               </div>
             )}
           </div>
-        </>
+        </div>
       )}
 
       {activeTab === 'applications' && (
-        <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px' }}>
+        <div className="glass-panel tab-fade-in" style={{ padding: '28px', borderRadius: '16px' }}>
           <h3 style={{ margin: '0 0 20px', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             {t('my_applications')}
           </h3>
@@ -708,11 +713,13 @@ export const CandidateDashboard: React.FC = () => {
       )}
 
       {activeTab === 'history' && (
-        <ActivityHistory />
+        <div className="tab-fade-in">
+          <ActivityHistory />
+        </div>
       )}
 
       {activeTab === 'onboarding' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Onboarding Welcome Header */}
           <div className="glass-panel text-gradient" style={{ padding: '28px', borderRadius: '16px', borderLeft: '4px solid #8b5cf6' }}>
             <h2 style={{ margin: '0 0 8px 0', fontSize: '1.4rem', fontWeight: 800 }}>
@@ -884,7 +891,7 @@ export const CandidateDashboard: React.FC = () => {
 
       {/* AI RESUME ANALYZER TAB */}
       {activeTab === 'ats' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* Header & Application Picker */}
           <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', borderLeft: '4px solid #2563EB' }}>
@@ -934,48 +941,75 @@ export const CandidateDashboard: React.FC = () => {
           </div>
 
           {loadingAts ? (
-            <div style={{ textAlign: 'center', padding: '50px', color: '#2563EB' }}>
-              <div style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>Running Gemini AI ATS Resume Analysis...</div>
+            <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '32px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+                <div className="skeleton-shimmer" style={{ width: '140px', height: '140px', borderRadius: '50%' }} />
+                <div className="skeleton-shimmer" style={{ width: '120px', height: '26px', borderRadius: '8px' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#2563EB' }}>Running Gemini AI ATS Resume Analysis...</div>
+                <div className="skeleton-shimmer" style={{ width: '55%', height: '20px' }} />
+                <div className="skeleton-shimmer" style={{ width: '100%', height: '14px' }} />
+                <div className="skeleton-shimmer" style={{ width: '90%', height: '14px' }} />
+                <div className="skeleton-shimmer" style={{ width: '75%', height: '14px' }} />
+              </div>
             </div>
           ) : atsAnalysis ? (
             <>
               {/* Score Gauge & Overview Card */}
-              <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: '220px 1fr', gap: '32px', alignItems: 'center' }}>
+              <div className="glass-panel tab-fade-in" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: '220px 1fr', gap: '32px', alignItems: 'center' }}>
                 
                 {/* Circular Score Gauge */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-                  <div style={{ 
-                    width: '140px', 
-                    height: '140px', 
-                    borderRadius: '50%', 
-                    border: `8px solid ${atsAnalysis.atsScore >= 90 ? '#16A34A' : atsAnalysis.atsScore >= 70 ? '#2563EB' : atsAnalysis.atsScore >= 50 ? '#D97706' : '#DC2626'}`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#F8FAFC',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
-                  }}>
-                    <span style={{ fontSize: '2.5rem', fontWeight: 900, color: '#111827', lineHeight: 1 }}>
-                      {atsAnalysis.atsScore}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', marginTop: '4px' }}>
-                      OUT OF 100
-                    </span>
-                  </div>
+                {(() => {
+                  const rawScore = Number(atsAnalysis.atsScore) || 0;
+                  const gaugeColor = rawScore >= 90 ? '#16A34A' : rawScore >= 70 ? '#2563EB' : rawScore >= 50 ? '#D97706' : '#DC2626';
+                  const radius = 58;
+                  const circumference = 2 * Math.PI * radius;
+                  const clampedScore = Math.max(0, Math.min(100, animatedAtsScore));
+                  const dashOffset = circumference * (1 - clampedScore / 100);
 
-                  <span className="badge" style={{ 
-                    marginTop: '16px', 
-                    fontSize: '0.82rem', 
-                    fontWeight: 700,
-                    padding: '6px 14px',
-                    background: atsAnalysis.atsScore >= 90 ? '#DCFCE7' : atsAnalysis.atsScore >= 70 ? '#DBEAFE' : atsAnalysis.atsScore >= 50 ? '#FEF3C7' : '#FEE2E2',
-                    color: atsAnalysis.atsScore >= 90 ? '#15803D' : atsAnalysis.atsScore >= 70 ? '#1E40AF' : atsAnalysis.atsScore >= 50 ? '#B45309' : '#B91C1C',
-                    border: `1px solid ${atsAnalysis.atsScore >= 90 ? '#BBF7D0' : atsAnalysis.atsScore >= 70 ? '#BFDBFE' : atsAnalysis.atsScore >= 50 ? '#FDE68A' : '#FCA5A5'}`
-                  }}>
-                    {atsAnalysis.atsScore >= 90 ? '🏆 Excellent Match' : atsAnalysis.atsScore >= 70 ? '👍 Good Match' : atsAnalysis.atsScore >= 50 ? '💡 Average Match' : '⚠️ Needs Improvement'}
-                  </span>
-                </div>
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+                      <div style={{ position: 'relative', width: '140px', height: '140px', borderRadius: '50%', background: '#F8FAFC', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
+                        <svg width="140" height="140" viewBox="0 0 140 140" style={{ display: 'block', transform: 'rotate(-90deg)' }}>
+                          <circle cx="70" cy="70" r={radius} fill="none" stroke="#E2E8F0" strokeWidth="10" />
+                          <circle
+                            cx="70"
+                            cy="70"
+                            r={radius}
+                            fill="none"
+                            stroke={gaugeColor}
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={dashOffset}
+                            style={{ transition: 'stroke-dashoffset 0.2s ease-out' }}
+                          />
+                        </svg>
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                          <span style={{ fontSize: '2.5rem', fontWeight: 900, color: '#111827', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                            {animatedAtsScore}
+                          </span>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6B7280', marginTop: '4px' }}>
+                            OUT OF 100
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="badge" style={{
+                        marginTop: '16px',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        padding: '6px 14px',
+                        background: rawScore >= 90 ? '#DCFCE7' : rawScore >= 70 ? '#DBEAFE' : rawScore >= 50 ? '#FEF3C7' : '#FEE2E2',
+                        color: rawScore >= 90 ? '#15803D' : rawScore >= 70 ? '#1E40AF' : rawScore >= 50 ? '#B45309' : '#B91C1C',
+                        border: `1px solid ${rawScore >= 90 ? '#BBF7D0' : rawScore >= 70 ? '#BFDBFE' : rawScore >= 50 ? '#FDE68A' : '#FCA5A5'}`
+                      }}>
+                        {rawScore >= 90 ? '🏆 Excellent Match' : rawScore >= 70 ? '👍 Good Match' : rawScore >= 50 ? '💡 Average Match' : '⚠️ Needs Improvement'}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Summary & Keyword Match */}
                 <div>
@@ -1191,7 +1225,7 @@ export const CandidateDashboard: React.FC = () => {
 
       {/* AI INTERVIEW SIMULATOR TAB */}
       {activeTab === 'simulated_interview' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="tab-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* Header Banner */}
           <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', borderLeft: '4px solid #2563EB' }}>
