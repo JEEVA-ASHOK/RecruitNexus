@@ -3,6 +3,7 @@ import { Flame, Calendar, Award, RotateCcw } from 'lucide-react';
 import { apiRequest } from '../api';
 import { t } from '../i18n';
 import { useLanguage } from '../context/LanguageContext';
+import { LoadingSpinner } from './LoadingSpinner';
 
 interface StreakData {
   currentStreak: number;
@@ -41,7 +42,7 @@ export const StreakCard: React.FC = () => {
   if (loading) {
     return (
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '12px', textAlign: 'center', color: '#6B7280' }}>
-        <p>{t('streak.loading')}</p>
+        <LoadingSpinner size="sm" />
       </div>
     );
   }

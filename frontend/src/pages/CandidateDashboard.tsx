@@ -9,6 +9,7 @@ import { PersonalInformationModal, PersonalInfo } from '../components/candidate/
 import { ProfileCompletionCard } from '../components/candidate/ProfileCompletionCard';
 import { CandidateProfessionalProfile } from '../components/candidate/CandidateProfessionalProfile';
 import { RecentlyViewedJobsWidget } from '../components/candidate/RecentlyViewedJobsWidget';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 import { calculateProfileCompletion } from '../utils/profileCompletion';
 
 interface Application {
@@ -431,11 +432,7 @@ export const CandidateDashboard: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
-        {t('common.loading')}
-      </div>
-    );
+    return <LoadingSpinner fullPage />;
   }
 
   const highestScore = applications.reduce((max, a) => (a.matchingScore > max ? a.matchingScore : max), 0);
@@ -727,9 +724,7 @@ export const CandidateDashboard: React.FC = () => {
           </div>
 
           {loadingOnboardingData ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: '#8b5cf6' }}>
-              <div style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>Loading your AI onboarding package...</div>
-            </div>
+            <LoadingSpinner size="md" />
           ) : onboardingData ? (
             <>
               {/* Welcome Message Card */}
@@ -785,7 +780,7 @@ export const CandidateDashboard: React.FC = () => {
                         <span style={{
                           fontSize: '0.9rem',
                           color: isChecked ? '#15803D' : '#111827',
-                          textDecoration: isChecked ? 'line-through' : 'none',
+                          textDecoration: 'none',
                           fontWeight: 500,
                         }}>
                           {item}

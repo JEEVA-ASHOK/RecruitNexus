@@ -1,6 +1,7 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
+import { LoadingSpinner } from './components/LoadingSpinner';
 import { NavBar } from './components/NavBar';
 import { LandingPage } from './pages/LandingPage';
 import { JobListings } from './pages/JobListings';
@@ -44,10 +45,38 @@ const DashboardDispatcher: React.FC = () => {
   return <CandidateDashboard />;
 };
 
+// Unified page transition loader shown whenever any route loads
+const RouteChangeLoader: React.FC = () => {
+  const location = useLocation();
+  const [visible, setVisible] = useState(true);
+  const [progress, setProgress] = useState(18);
+
+  useEffect(() => {
+    setVisible(true);
+    setProgress(22);
+
+    const t1 = window.setTimeout(() => setProgress(54), 90);
+    const t2 = window.setTimeout(() => setProgress(86), 210);
+    const t3 = window.setTimeout(() => setProgress(100), 340);
+    const hideTimer = window.setTimeout(() => setVisible(false), 460);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(hideTimer);
+    };
+  }, [location.pathname]);
+
+  if (!visible) return null;
+  return <LoadingSpinner fullPage progress={progress} />;
+};
+
 function App() {
   return (
     <LanguageProvider>
       <Router>
+        <RouteChangeLoader />
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflowX: 'hidden' }}>
         <NavBar />
         <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>

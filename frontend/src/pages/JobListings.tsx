@@ -13,6 +13,7 @@ import { JobResultSummary } from '../components/jobs/JobResultSummary';
 import { recordRecentlyViewedJob } from '../utils/recentlyViewedJobs';
 import { Pagination } from '../components/Pagination';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 interface Job {
   id: number;
@@ -542,7 +543,7 @@ export const JobListings: React.FC = () => {
 
       {/* NAUKRI 3-COLUMN SPLIT LAYOUT */}
       {loading ? (
-        <div style={styles.center}>Loading job opportunities...</div>
+        <LoadingSpinner fullPage />
       ) : (
         <div style={styles.splitPaneContainer}>
           

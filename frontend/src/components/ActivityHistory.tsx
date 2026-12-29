@@ -3,6 +3,7 @@ import { Clock, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../api';
 import { t } from '../i18n';
 import { useLanguage } from '../context/LanguageContext';
+import { LoadingSpinner } from './LoadingSpinner';
 
 interface ActivityLogItem {
   id: number;
@@ -37,7 +38,7 @@ export const ActivityHistory: React.FC = () => {
       </div>
 
       {loading ? (
-        <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('common.loading')}</p>
+        <LoadingSpinner size="sm" />
       ) : logs.length === 0 ? (
         <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{t('activity.no_login_history')}</p>
       ) : (

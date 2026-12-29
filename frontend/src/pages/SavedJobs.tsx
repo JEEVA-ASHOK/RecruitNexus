@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { recordRecentlyViewedJob } from '../utils/recentlyViewedJobs';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 interface Job {
   id: number;
@@ -191,9 +192,7 @@ export const SavedJobs: React.FC = () => {
 
       {/* Main Split Layout: Left Saved Cards List, Right Details Pane */}
       {loading ? (
-        <div style={{ padding: '60px', textAlign: 'center', color: '#64748B', fontSize: '1rem', fontWeight: 600 }}>
-          Loading your saved jobs...
-        </div>
+        <LoadingSpinner fullPage />
       ) : savedJobs.length === 0 ? (
         <div 
           className="glass-panel"

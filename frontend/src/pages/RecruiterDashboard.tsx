@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { useLanguage } from '../context/LanguageContext';
 import { DashboardCard } from '../components/DashboardCard';
 import { Pagination } from '../components/Pagination';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 interface Job {
   id: number;
@@ -78,6 +79,7 @@ export const RecruiterDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'analytics' | 'jobs' | 'applications' | 'interviews' | 'admin' | 'calendar' | 'company'>('analytics');
   const [analyticsData, setAnalyticsData] = useState<any | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const fetchRecruiterAnalytics = useCallback(async () => {
     setLoadingAnalytics(true);
@@ -498,6 +500,7 @@ export const RecruiterDashboard: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<{ text: string; error: boolean } | null>(null);
 
   const loadData = async () => {
+    try {
     // Load Recruiter's posted jobs
     const { data: jobsRes, error: jobsErr } = await apiRequest<any>('/jobs?all=true');
     if (!jobsErr && jobsRes) {
@@ -525,6 +528,9 @@ export const RecruiterDashboard: React.FC = () => {
 
     // Load company profile
     fetchCompanyProfile();
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
   const fetchCompanyProfile = async () => {
@@ -916,6 +922,10 @@ export const RecruiterDashboard: React.FC = () => {
       setCurrentMonth(prev => prev + 1);
     }
   };
+
+  if (initialLoading) {
+    return <LoadingSpinner fullPage />;
+  }
 
   return (
     <div style={styles.container}>
