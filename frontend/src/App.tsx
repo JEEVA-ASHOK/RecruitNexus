@@ -1,28 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { NavBar } from './components/NavBar';
 import { LandingPage } from './pages/LandingPage';
-import { JobListings } from './pages/JobListings';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
-import { CandidateDashboard } from './pages/CandidateDashboard';
-import { RecruiterDashboard } from './pages/RecruiterDashboard';
 import { FloatingAiAssistant } from './components/FloatingAiAssistant';
 import { AutoLogoutManager } from './components/AutoLogoutManager';
-import { Companies } from './pages/Companies';
-import { AiTools } from './pages/AiTools';
-import { Resources } from './pages/Resources';
-import { Pricing } from './pages/Pricing';
-import { AnalyticsDashboard } from './pages/AnalyticsDashboard';
-import { ForgotPassword } from './pages/ForgotPassword';
-import { ResetPassword } from './pages/ResetPassword';
-import { CompanyProfile } from './pages/CompanyProfile';
-import { SavedJobs } from './pages/SavedJobs';
-import { Employers } from './pages/Employers';
-import { AccountSettings } from './pages/AccountSettings';
 import { WelcomeCelebrationBanner } from './components/WelcomeCelebrationBanner';
+
+const JobListings = lazy(() => import('./pages/JobListings').then(m => ({ default: m.JobListings })));
+const CandidateDashboard = lazy(() => import('./pages/CandidateDashboard').then(m => ({ default: m.CandidateDashboard })));
+const RecruiterDashboard = lazy(() => import('./pages/RecruiterDashboard').then(m => ({ default: m.RecruiterDashboard })));
+const Companies = lazy(() => import('./pages/Companies').then(m => ({ default: m.Companies })));
+const AiTools = lazy(() => import('./pages/AiTools').then(m => ({ default: m.AiTools })));
+const Resources = lazy(() => import('./pages/Resources').then(m => ({ default: m.Resources })));
+const Pricing = lazy(() => import('./pages/Pricing').then(m => ({ default: m.Pricing })));
+const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard').then(m => ({ default: m.AnalyticsDashboard })));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword').then(m => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('./pages/ResetPassword').then(m => ({ default: m.ResetPassword })));
+const CompanyProfile = lazy(() => import('./pages/CompanyProfile').then(m => ({ default: m.CompanyProfile })));
+const SavedJobs = lazy(() => import('./pages/SavedJobs').then(m => ({ default: m.SavedJobs })));
+const Employers = lazy(() => import('./pages/Employers').then(m => ({ default: m.Employers })));
+const AccountSettings = lazy(() => import('./pages/AccountSettings').then(m => ({ default: m.AccountSettings })));
 
 // Protected Route Component
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -80,6 +81,7 @@ function App() {
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflowX: 'hidden' }}>
         <NavBar />
         <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+          <Suspense fallback={<LoadingSpinner fullPage />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/jobs" element={<JobListings />} />
@@ -128,6 +130,7 @@ function App() {
             {/* Fallback to Job Listings */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </main>
         <footer style={styles.footer}>
           <p>© {new Date().getFullYear()} RecruitNexus - AI Recruitment Portal. All rights reserved.</p>

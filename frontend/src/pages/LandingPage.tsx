@@ -524,8 +524,15 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {loadingJobs ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#6B7280' }}>
-            Loading latest opportunities...
+          <div style={styles.jobsGrid}>
+            {[0, 1, 2].map((idx) => (
+              <div key={idx} style={{ ...styles.jobCard, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div className="skeleton-shimmer" style={{ width: '68%', height: '20px' }} />
+                <div className="skeleton-shimmer" style={{ width: '42%', height: '14px' }} />
+                <div className="skeleton-shimmer" style={{ width: '100%', height: '54px' }} />
+                <div className="skeleton-shimmer" style={{ width: '50%', height: '16px' }} />
+              </div>
+            ))}
           </div>
         ) : featuredJobs.length > 0 ? (
           <div style={styles.jobsGrid}>

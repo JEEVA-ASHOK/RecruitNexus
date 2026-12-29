@@ -60,13 +60,25 @@ const ToastItem: React.FC<{ toast: ToastMessage; onRemove: (id: string) => void 
         ...styles.toastItem,
         borderColor: getBorderColor(),
       }}
-      className="glass-panel"
+      className="glass-panel animate-modal"
     >
       <div style={styles.iconContainer}>{getIcon()}</div>
       <div style={styles.text}>{toast.text}</div>
-      <button onClick={() => onRemove(toast.id)} style={styles.closeBtn}>
+      <button onClick={() => onRemove(toast.id)} style={styles.closeBtn} aria-label="Dismiss notification">
         <X size={14} color="#6B7280" />
       </button>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: '3px',
+          background: toast.type === 'success' ? '#34d399' : toast.type === 'error' ? '#f87171' : '#2563EB',
+          transformOrigin: 'left center',
+          animation: 'toastProgress 4s linear forwards',
+        }}
+      />
     </div>
   );
 };
@@ -84,15 +96,16 @@ const styles = {
     width: 'calc(100% - 48px)',
   },
   toastItem: {
+    position: 'relative' as const,
+    overflow: 'hidden' as const,
     display: 'flex',
     alignItems: 'center',
-    padding: '12px 16px',
+    padding: '12px 16px 14px 16px',
     borderRadius: '12px',
     borderWidth: '1px',
     borderStyle: 'solid',
-    background: 'rgba(18, 20, 32, 0.85)',
+    background: 'rgba(18, 20, 32, 0.92)',
     boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
-    animation: 'slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
   },
   iconContainer: {
     display: 'flex',

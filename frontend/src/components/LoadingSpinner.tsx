@@ -66,7 +66,16 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   return (
     <div style={containerStyle} role="status" aria-live="polite" aria-label={`${label} Loading ${displayProgress}%`}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: config.gap }}>
-        <div style={{ position: 'relative', width: config.box, height: config.box }}>
+        <div
+          style={{
+            position: 'relative',
+            width: config.box,
+            height: config.box,
+            borderRadius: '50%',
+            boxShadow: '0 8px 28px rgba(43, 75, 242, 0.14)',
+            background: 'radial-gradient(circle, rgba(220, 227, 253, 0.35) 0%, rgba(255, 255, 255, 0) 70%)',
+          }}
+        >
           <svg
             width={config.box}
             height={config.box}
@@ -108,7 +117,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Hourglass size={config.icon} color="#2B4BF2" strokeWidth={2.2} />
+              <Hourglass className="hourglass-flip" size={config.icon} color="#2B4BF2" strokeWidth={2.2} />
               <span
                 style={{
                   color: '#2B4BF2',

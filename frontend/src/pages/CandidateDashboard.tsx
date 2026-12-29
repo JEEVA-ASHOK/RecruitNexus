@@ -738,15 +738,34 @@ export const CandidateDashboard: React.FC = () => {
               </div>
 
               {/* Interactive Checklist & Progress Bar */}
-              <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>☑️</span> Pre-Joining Checklist Tasks
-                  </h3>
-                  <span className="badge badge-green">
-                    {completedChecklist.length} / {(onboardingData.checklist || []).length} Completed
-                  </span>
-                </div>
+              {(() => {
+                const totalItems = (onboardingData.checklist || []).length;
+                const completedCount = completedChecklist.length;
+                const pct = totalItems > 0 ? Math.round((completedCount / totalItems) * 100) : 0;
+                const allDone = totalItems > 0 && completedCount === totalItems;
+
+                return (
+                  <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span>☑️</span> Pre-Joining Checklist Tasks
+                      </h3>
+                      <span className={`badge badge-green${allDone ? ' checklist-complete-badge' : ''}`}>
+                        {completedCount} / {totalItems} Completed
+                      </span>
+                    </div>
+
+                    <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden', marginBottom: '16px' }}>
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          background: allDone ? 'linear-gradient(90deg, #10B981, #16A34A)' : 'linear-gradient(90deg, #2563EB, #10B981)',
+                          borderRadius: '999px',
+                          transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
+                      />
+                    </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {(onboardingData.checklist || []).map((item: string, idx: number) => {
@@ -790,6 +809,8 @@ export const CandidateDashboard: React.FC = () => {
                   })}
                 </div>
               </div>
+                );
+              })()}
 
               {/* First Day Agenda & Manager Note */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
