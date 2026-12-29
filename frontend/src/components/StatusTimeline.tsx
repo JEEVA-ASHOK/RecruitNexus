@@ -42,8 +42,8 @@ export const StatusTimeline: React.FC<StatusTimelineProps> = ({ currentStatus, i
   }
 
   return (
-    <div style={styles.container}>
-      <div style={styles.timelineRow}>
+    <div className="rn-status-timeline">
+      <div className="rn-status-timeline-row">
         {steps.map((step, idx) => {
           const isCompleted = idx < activeIndex;
           const isActive = idx === activeIndex;

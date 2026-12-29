@@ -928,7 +928,7 @@ export const RecruiterDashboard: React.FC = () => {
   }
 
   return (
-    <div style={styles.container}>
+    <div className="rn-recruiter-container">
       <div style={styles.header}>
         <div>
           <h1 style={styles.title} className="text-gradient">{t('recruiter_view')}</h1>
@@ -936,7 +936,7 @@ export const RecruiterDashboard: React.FC = () => {
             Welcome back, <strong>{JSON.parse(localStorage.getItem('user') || '{}').fullName || 'Recruiter'}</strong> ({JSON.parse(localStorage.getItem('user') || '{}').email || ''})! Here's your hiring pipeline.
           </p>
         </div>
-        <div style={styles.tabContainer}>
+        <div className="rn-recruiter-tabs">
           <button
             onClick={() => setActiveTab('analytics')}
             style={{
@@ -1221,7 +1221,7 @@ export const RecruiterDashboard: React.FC = () => {
           </div>
 
           {/* SECTION 3: MONTHLY TREND & DEPARTMENT BREAKDOWN */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+          <div className="rn-dash-grid-2" style={{ gap: '24px' }}>
             
             {/* Monthly Hiring Trend */}
             <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', padding: '24px', borderRadius: '16px' }}>
@@ -1307,7 +1307,7 @@ export const RecruiterDashboard: React.FC = () => {
               🧠 Candidate AI Fit Classification
             </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+            <div className="rn-dash-grid-3" style={{ gap: '20px' }}>
               <div style={{ background: '#DCFCE7', border: '1px solid #BBF7D0', padding: '20px', borderRadius: '14px' }}>
                 <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#15803D', display: 'block', marginBottom: '6px' }}>STRONG HIRE (ATS ≥ 85%)</span>
                 <div style={{ fontSize: '2rem', fontWeight: 900, color: '#15803D' }}>
@@ -1372,7 +1372,7 @@ export const RecruiterDashboard: React.FC = () => {
       )}
 
       {activeTab === 'jobs' && (
-        <div className="tab-fade-in" style={styles.grid}>
+        <div className="tab-fade-in rn-dash-grid-2" style={{ gap: '32px' }}>
           {/* Post Job Form */}
           <div className="glass-panel" style={styles.card}>
             <div style={styles.cardHeader}>
@@ -1582,7 +1582,7 @@ export const RecruiterDashboard: React.FC = () => {
             </div>
 
             {/* AI Candidate Ranking Metric Summary Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', margin: '20px 0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '16px', margin: '20px 0' }}>
               <DashboardCard
                 title={t('Total Candidates')}
                 value={applications.length}
@@ -2017,14 +2017,14 @@ export const RecruiterDashboard: React.FC = () => {
           </div>
 
           {/* MAIN CALENDAR CONTENT GRID */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px' }}>
+          <div className="rn-recruiter-cal-split">
             
             {/* LEFT: CALENDAR VIEW (MONTH / WEEK / DAY) */}
             <div>
               {calendarView === 'month' && (
-                <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', padding: '24px', borderRadius: '16px' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', padding: '20px', borderRadius: '16px' }}>
                   {/* Month Navigation */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '8px' }}>
                     <button onClick={handlePrevMonth} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.85rem' }}>← Previous</button>
                     <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#111827' }}>
                       {monthsList[currentMonth]} {currentYear}
@@ -2033,7 +2033,8 @@ export const RecruiterDashboard: React.FC = () => {
                   </div>
 
                   {/* 7-Column Calendar Grid */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px', textAlign: 'center', marginBottom: '8px' }}>
+                  <div className="rn-calendar-scroll">
+                  <div className="rn-calendar-month-head" style={{ textAlign: 'center', marginBottom: '8px' }}>
                     {weekdays.map((day, idx) => (
                       <div key={idx} style={{ fontSize: '0.78rem', fontWeight: 800, color: '#6B7280', padding: '8px 0', textTransform: 'uppercase' }}>
                         {day}
@@ -2041,7 +2042,7 @@ export const RecruiterDashboard: React.FC = () => {
                     ))}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px' }}>
+                  <div className="rn-calendar-month-body">
                     {Array.from({ length: getStartDayOfWeek(currentMonth, currentYear) }).map((_, idx) => (
                       <div key={`empty-${idx}`} style={{ minHeight: '85px', background: '#F8FAFC', borderRadius: '10px', opacity: 0.4 }} />
                     ))}
@@ -2101,6 +2102,7 @@ export const RecruiterDashboard: React.FC = () => {
                         </div>
                       );
                     })}
+                  </div>
                   </div>
                 </div>
               )}
@@ -2367,7 +2369,8 @@ export const RecruiterDashboard: React.FC = () => {
           </div>
 
           {/* Calendar grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '1px', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="rn-calendar-scroll">
+          <div className="rn-calendar-grid">
             {/* Weekdays header */}
             {weekdays.map(day => (
               <div 
@@ -2453,13 +2456,14 @@ export const RecruiterDashboard: React.FC = () => {
               );
             })}
           </div>
+          </div>
         </div>
       )}
 
       {/* VIEW CALENDAR EVENT DETAILS MODAL */}
       {viewingCalendarInt && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '500px' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '500px' }}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>Interview Details:</span>
@@ -2561,7 +2565,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* AI INTERVIEW QUESTION GENERATOR MODAL */}
       {aiGenAppModal && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modal, maxWidth: '750px', width: '90%', maxHeight: '85vh', overflowY: 'auto', padding: '24px' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modal, maxWidth: '750px', width: '90%', maxHeight: '85vh', overflowY: 'auto', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, color: '#2563EB', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2684,7 +2688,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* AI HIRING DECISION ASSISTANT MODAL */}
       {aiHiringDecisionModalApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modal, maxWidth: '750px', width: '90%', maxHeight: '85vh', overflowY: 'auto', padding: '24px' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modal, maxWidth: '750px', width: '90%', maxHeight: '85vh', overflowY: 'auto', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '12px' }}>
               <div>
                 <h3 style={{ margin: 0, color: '#c084fc', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2744,7 +2748,7 @@ export const RecruiterDashboard: React.FC = () => {
                 </div>
 
                 {/* Grid: Strengths & Skill Gaps */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-2" style={{ gap: '16px' }}>
                   {/* Key Strengths */}
                   <div style={{ background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '10px', padding: '14px' }}>
                     <h4 style={{ color: '#10b981', fontSize: '0.85rem', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -2841,7 +2845,7 @@ export const RecruiterDashboard: React.FC = () => {
 
       {/* COMPANY PROFILE TAB PANEL */}
       {activeTab === 'company' && (
-        <div className="tab-fade-in" style={styles.grid}>
+        <div className="tab-fade-in rn-dash-grid-2" style={{ gap: '32px' }}>
           <div className="glass-panel" style={{ ...styles.card, flex: 1, padding: '24px' }}>
             <div style={styles.cardHeader}>
               <Briefcase size={20} color="#10b981" />
@@ -3014,7 +3018,7 @@ export const RecruiterDashboard: React.FC = () => {
           </div>
 
           {/* Grid Layout: Hiring Funnel + AI Match Tier Distribution */}
-          <div style={styles.grid}>
+          <div className="rn-dash-grid-2" style={{ gap: '32px' }}>
             {/* Hiring Funnel Breakdown */}
             <div className="glass-panel" style={styles.card}>
               <div style={styles.cardHeader}>
@@ -3200,7 +3204,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* RESUME PREVIEW MODAL */}
       {previewingResume && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '800px', width: '90%', height: '85vh', display: 'flex', flexDirection: 'column', padding: '24px' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '800px', width: '90%', height: '85vh', display: 'flex', flexDirection: 'column', padding: '24px' }}>
             <div style={{ ...styles.modalHeader, flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <span style={styles.modalLabel}>Resume Viewer</span>
@@ -3288,7 +3292,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* OFFER LETTER GENERATOR MODAL */}
       {generatingOfferApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '780px', width: '90%' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '780px', width: '90%' }}>
             <div style={styles.modalHeader}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3416,7 +3420,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* AI ONBOARDING PREVIEW MODAL */}
       {onboardingModalApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel animate-modal" style={{ ...styles.modalContent, maxWidth: '820px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="glass-panel animate-modal rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '820px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>🚀 AI Employee Onboarding Package</span>
@@ -3448,7 +3452,7 @@ export const RecruiterDashboard: React.FC = () => {
                 </div>
 
                 {/* Grid: First Day Agenda & Checklist */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-2" style={{ gap: '16px' }}>
                   {/* Agenda */}
                   <div style={{ background: 'rgba(0, 242, 254, 0.05)', border: '1px solid rgba(0, 242, 254, 0.2)', borderRadius: '10px', padding: '14px' }}>
                     <h4 style={{ color: '#2563EB', fontSize: '0.85rem', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -3479,7 +3483,7 @@ export const RecruiterDashboard: React.FC = () => {
                   <h4 style={{ color: '#f59e0b', fontSize: '0.9rem', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span>🎯</span> 30-60-90 Day Strategic Plan
                   </h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                  <div className="rn-dash-grid-3" style={{ gap: '12px' }}>
                     <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <span style={{ fontSize: '0.75rem', color: '#2563EB', fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>MONTH 1 (30 DAYS)</span>
                       <ul style={{ margin: 0, paddingLeft: '14px', color: '#6B7280', fontSize: '0.78rem' }}>
@@ -3508,7 +3512,7 @@ export const RecruiterDashboard: React.FC = () => {
                 </div>
 
                 {/* Manager Note & FAQs */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-2" style={{ gap: '16px' }}>
                   <div style={{ background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
                     <h5 style={{ color: '#2563EB', fontSize: '0.82rem', margin: '0 0 6px 0' }}>💬 Manager Welcome Note</h5>
                     <p style={{ color: '#6B7280', fontSize: '0.8rem', margin: 0, lineHeight: 1.5 }}>
@@ -3570,7 +3574,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* ATS Resume Analysis Modal */}
       {atsModalApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel animate-modal" style={{ ...styles.modalContent, maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="glass-panel animate-modal rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={styles.modalHeader}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#111827', fontWeight: 800 }}>
@@ -3654,7 +3658,7 @@ export const RecruiterDashboard: React.FC = () => {
                 </div>
 
                 {/* Skills Found vs Missing */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-2" style={{ gap: '16px' }}>
                   <div style={{ background: '#FFFFFF', padding: '16px', borderRadius: '10px', border: '1px solid #E5E7EB' }}>
                     <h5 style={{ margin: '0 0 10px 0', fontSize: '0.88rem', color: '#16A34A', fontWeight: 700 }}>Detected Skills Found</h5>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -3783,7 +3787,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* Schedule Interview Modal */}
       {schedulingApp && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={styles.modalContent}>
+          <div className="glass-panel rn-dash-modal" style={styles.modalContent}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>Schedule Interview For:</span>
@@ -3821,7 +3825,7 @@ export const RecruiterDashboard: React.FC = () => {
               </div>
 
               {/* HR Contact Details */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="rn-dash-grid-2" style={{ gap: '12px' }}>
                 <div style={styles.formGroup}>
                   <label style={styles.modalFormLabel}>HR Name</label>
                   <input
@@ -3872,7 +3876,7 @@ export const RecruiterDashboard: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="rn-dash-grid-2" style={{ gap: '12px' }}>
                     <div style={styles.formGroup}>
                       <label style={styles.modalFormLabel}>Company Name</label>
                       <input
@@ -3921,7 +3925,7 @@ export const RecruiterDashboard: React.FC = () => {
                     />
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="rn-dash-grid-2" style={{ gap: '12px' }}>
                     <div style={styles.formGroup}>
                       <label style={styles.modalFormLabel}>Dress Code</label>
                       <input
@@ -3975,7 +3979,7 @@ export const RecruiterDashboard: React.FC = () => {
       {/* AI Questions Viewer Modal */}
       {viewingQuestionsInt && (
         <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '680px' }}>
+          <div className="glass-panel rn-dash-modal" style={{ ...styles.modalContent, maxWidth: '680px' }}>
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>AI Suggested Questions For:</span>

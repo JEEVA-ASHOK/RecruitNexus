@@ -108,13 +108,13 @@ export const Companies: React.FC = () => {
   ];
 
   return (
-    <div style={styles.container}>
+    <div className="rn-page-wrap-1300">
       <div style={styles.header}>
         <h1 style={styles.title} className="text-gradient">Explore Top Tech Employers</h1>
         <p style={styles.subtitle}>Discover profiles, reviews, and open positions at verified companies hiring on JobAI.</p>
       </div>
 
-      <div style={styles.grid}>
+      <div className="rn-companies-grid-cards">
         {companies.map((c) => (
           <div key={c.id} className="glass-panel" style={styles.card}>
             <div style={styles.cardHeader}>

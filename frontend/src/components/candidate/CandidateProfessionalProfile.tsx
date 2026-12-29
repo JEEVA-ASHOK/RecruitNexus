@@ -792,7 +792,7 @@ export const CandidateProfessionalProfile: React.FC<CandidateProfessionalProfile
 
       {/* ================= RECRUITER PREVIEW MODE ================= */}
       {activeMode === 'preview' && (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        <div className="rn-dash-card" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* PRIVACY NOTICE */}
           <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', padding: '10px 16px', borderRadius: '10px', fontSize: '0.82rem', color: '#1E40AF', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -896,7 +896,7 @@ export const CandidateProfessionalProfile: React.FC<CandidateProfessionalProfile
               <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
                 Key Technical Projects
               </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '12px' }}>
                 {projectList.map(p => (
                   <div key={p.id} style={{ padding: '16px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px' }}>
                     <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0F172A' }}>{p.title}</div>

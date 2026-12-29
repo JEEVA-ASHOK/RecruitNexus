@@ -60,15 +60,15 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
   };
 
   return (
-    <div style={styles.cardContainer}>
+    <div className="rn-profile-completion-card">
       {/* Top Header Row */}
       <div style={styles.cardHeader}>
         <div style={styles.headerLeft}>
-          <div style={{ ...styles.iconBox, background: `${statusColor}15` }}>
+          <div style={{ ...styles.iconBox, background: `${statusColor}15`, flexShrink: 0 }}>
             <Award size={20} color={statusColor} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={styles.cardTitle}>{t('candidate.profile_completion_title')}</h3>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: statusColor, background: `${statusColor}15`, padding: '2px 8px', borderRadius: '12px' }}>
                 {displayStatusMsg}
@@ -180,7 +180,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
       )}
 
       {/* Card Primary Action Buttons */}
-      <div style={styles.actionRow}>
+      <div className="rn-profile-action-row" style={styles.actionRow}>
         <button 
           onClick={onOpenPersonalModal} 
           className="btn-primary" 

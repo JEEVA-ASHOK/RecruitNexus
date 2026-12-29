@@ -118,7 +118,7 @@ export const AutoLogoutManager: React.FC = () => {
       zIndex: 99999,
       padding: '20px'
     }}>
-      <div style={{
+      <div className="rn-dash-modal" style={{
         backgroundColor: '#FFFFFF',
         borderRadius: '16px',
         padding: '32px',

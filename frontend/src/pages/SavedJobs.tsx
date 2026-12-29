@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api';
 import { 
@@ -31,6 +31,7 @@ export const SavedJobs: React.FC = () => {
   const [userApplications, setUserApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const detailsRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
@@ -96,6 +97,11 @@ export const SavedJobs: React.FC = () => {
     if (user?.id || user?.userId) {
       recordRecentlyViewedJob(job, user.id || user.userId);
     }
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      setTimeout(() => {
+        detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
   };
 
   const handleApplySubmit = async (e: React.FormEvent) => {
@@ -138,13 +144,12 @@ export const SavedJobs: React.FC = () => {
   });
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '32px 20px', minHeight: '80vh' }}>
+    <div className="rn-saved-container">
       
       {/* Header Banner */}
       <div 
-        className="glass-panel"
+        className="glass-panel rn-saved-header"
         style={{
-          padding: '24px 28px',
           borderRadius: '16px',
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
@@ -156,9 +161,9 @@ export const SavedJobs: React.FC = () => {
           gap: '16px'
         }}
       >
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Bookmark size={24} color="#2563EB" fill="#2563EB" />
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Bookmark size={24} color="#2563EB" fill="#2563EB" style={{ flexShrink: 0 }} />
             <span>Saved Jobs ({savedJobs.length})</span>
           </h1>
           <p style={{ margin: '4px 0 0 0', fontSize: '0.9rem', color: '#64748B' }}>
@@ -167,7 +172,7 @@ export const SavedJobs: React.FC = () => {
         </div>
 
         {/* Search Input for Saved Jobs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F8FAFC', padding: '8px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', minWidth: '260px' }}>
+        <div className="rn-saved-search">
           <Search size={18} color="#64748B" />
           <input
             type="text"
@@ -222,7 +227,7 @@ export const SavedJobs: React.FC = () => {
           </Link>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'start' }}>
+        <div className="rn-saved-grid">
           
           {/* Left Column: List of Saved Jobs */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -296,17 +301,10 @@ export const SavedJobs: React.FC = () => {
           {/* Right Column: Detailed Job View */}
           {selectedJob && (
             <div 
-              className="glass-panel"
-              style={{
-                padding: '28px',
-                borderRadius: '16px',
-                background: '#FFFFFF',
-                border: '1px solid #E2E8F0',
-                position: 'sticky',
-                top: '90px'
-              }}
+              ref={detailsRef}
+              className="glass-panel rn-saved-details"
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#0F172A' }}>{selectedJob.title}</h2>
                   <p style={{ margin: '4px 0 0 0', fontSize: '1rem', fontWeight: 700, color: '#2563EB' }}>
@@ -395,8 +393,8 @@ export const SavedJobs: React.FC = () => {
 
       {/* Apply Modal */}
       {showApplyModal && selectedJob && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999, padding: '20px' }}>
-          <div className="glass-panel" style={{ background: '#FFFFFF', padding: '32px', borderRadius: '20px', width: '100%', maxWidth: '540px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
+        <div className="rn-modal-overlay" style={{ zIndex: 999 }}>
+          <div className="glass-panel rn-modal-content" style={{ borderRadius: '20px', maxWidth: '540px', boxShadow: '0 20px 40px rgba(0,0,0,0.2)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#0F172A' }}>
                 Apply for {selectedJob.title}

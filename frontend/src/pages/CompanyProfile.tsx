@@ -63,7 +63,7 @@ export const CompanyProfile: React.FC = () => {
   if (loading) return <LoadingSpinner fullPage />;
 
   return (
-    <div style={styles.container}>
+    <div className="rn-page-wrap-1280">
       {/* Back Button */}
       <div style={styles.backBar}>
         <Link to="/companies" className="btn-secondary" style={styles.backBtn}>
@@ -76,11 +76,11 @@ export const CompanyProfile: React.FC = () => {
         <div style={styles.bannerOverlay} />
       </div>
 
-      <div style={styles.profileHeaderCard}>
+      <div style={{ ...styles.profileHeaderCard, flexWrap: 'wrap' }}>
         <CompanyLogo name={company?.name} logoUrl={company?.logo} size={72} />
         
         <div style={styles.headerInfo}>
-          <div style={styles.titleRow}>
+          <div style={{ ...styles.titleRow, flexWrap: 'wrap' }}>
             <h1 style={styles.companyTitle}>{company?.name || 'Enterprise Tech Corp'}</h1>
             <span style={styles.verifiedBadge}>
               <ShieldCheck size={16} color="#16A34A" /> Verified Employer
@@ -95,7 +95,7 @@ export const CompanyProfile: React.FC = () => {
             <span><Users size={16} color="#6B7280" /> {company?.employees || '5,000+ Employees'}</span>
           </p>
 
-          <div style={styles.ratingBar}>
+          <div style={{ ...styles.ratingBar, flexWrap: 'wrap' }}>
             <span style={styles.starRating}>★ {company?.rating || 4.8}</span>
             <span style={styles.ratingReviews}>(1,240 Verified Employee Reviews)</span>
             <a 
@@ -111,7 +111,7 @@ export const CompanyProfile: React.FC = () => {
       </div>
 
       {/* STATISTICS CARDS */}
-      <div style={styles.statsGrid}>
+      <div className="rn-company-stats-grid" style={{ marginBottom: '32px' }}>
         <div style={styles.statCard}>
           <span style={styles.statVal}>{companyJobs.length}</span>
           <span style={styles.statLbl}>Active Job Openings</span>
@@ -131,7 +131,7 @@ export const CompanyProfile: React.FC = () => {
       </div>
 
       {/* TWO COLUMN CONTENT LAYOUT */}
-      <div style={styles.contentGrid}>
+      <div className="rn-company-profile-split">
         
         {/* LEFT COLUMN: ABOUT & OPEN POSITIONS */}
         <div style={styles.leftCol}>
@@ -148,7 +148,7 @@ export const CompanyProfile: React.FC = () => {
           {/* BENEFITS & PERKS */}
           <div style={styles.card}>
             <h2 style={styles.cardHeading}>Benefits & Employee Perks</h2>
-            <div style={styles.benefitsGrid}>
+            <div className="rn-company-benefits-grid">
               <div style={styles.benefitItem}>
                 <Award size={20} color="#2563EB" />
                 <div>
@@ -195,7 +195,7 @@ export const CompanyProfile: React.FC = () => {
             ) : (
               <div style={styles.jobsList}>
                 {companyJobs.map((job) => (
-                  <div key={job.id} style={styles.jobRowCard}>
+                  <div key={job.id} style={{ ...styles.jobRowCard, flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <h3 style={styles.jobRowTitle}>{job.title}</h3>
                       <p style={styles.jobRowMeta}>

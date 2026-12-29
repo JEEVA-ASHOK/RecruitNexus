@@ -44,15 +44,11 @@ export const FloatingAiAssistant: React.FC = () => {
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}>
+    <div ref={containerRef} className="rn-floating-assistant-root">
       
       {/* COMPACT ACTION MENU CARD */}
       {menuOpen && (
-        <div style={{
-          position: 'absolute',
-          bottom: '68px',
-          right: '0',
-          width: '250px',
+        <div className="rn-floating-menu" style={{
           background: '#FFFFFF',
           border: '1px solid #E5E7EB',
           borderRadius: '16px',
@@ -145,9 +141,8 @@ export const FloatingAiAssistant: React.FC = () => {
       <button
         onClick={() => setMenuOpen(!menuOpen)}
         title="AI Assistant"
+        className="rn-floating-trigger-btn"
         style={{
-          width: '56px',
-          height: '56px',
           borderRadius: '50%',
           display: 'flex',
           alignItems: 'center',

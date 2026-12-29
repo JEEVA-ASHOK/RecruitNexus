@@ -188,7 +188,7 @@ export const Login: React.FC = () => {
   const BadgeIcon = slide.badgeIcon;
 
   return (
-    <div style={styles.pageWrapper}>
+    <div className="rn-login-wrapper">
       {/* Keyframe Animation Styles */}
       <style>{`
         @keyframes floatCard {
@@ -225,10 +225,10 @@ export const Login: React.FC = () => {
         }
       `}</style>
 
-      <div style={styles.mainContainer}>
+      <div className="rn-login-container">
         {/* LEFT PANEL: Recruitment Slideshow */}
         <div 
-          style={styles.slideshowPanel}
+          className="rn-login-slideshow"
           onMouseEnter={() => setIsAutoPlaying(false)}
           onMouseLeave={() => setIsAutoPlaying(true)}
         >
@@ -256,7 +256,7 @@ export const Login: React.FC = () => {
             </div>
 
             {/* Slide Title */}
-            <h1 style={styles.slideHeading}>
+            <h1 className="rn-login-slide-heading">
               {slide.title} <br />
               <span style={{ color: slide.color, position: 'relative', display: 'inline-block' }}>
                 {slide.highlight}
@@ -309,7 +309,7 @@ export const Login: React.FC = () => {
                     </div>
                     <span style={{ ...styles.greenScoreTag, background: 'rgba(16, 185, 129, 0.2)', color: '#34D399' }}>Live Update</span>
                   </div>
-                  <div style={styles.pipelineStepRow}>
+                  <div style={{ ...styles.pipelineStepRow, flexWrap: 'wrap' }}>
                     <div style={{ ...styles.pipelineChip, borderLeft: '3px solid #3B82F6' }}>Applied</div>
                     <span style={{ color: '#64748B' }}>➔</span>
                     <div style={{ ...styles.pipelineChip, borderLeft: '3px solid #F59E0B' }}>Shortlisted</div>
@@ -399,7 +399,7 @@ export const Login: React.FC = () => {
         </div>
 
         {/* RIGHT PANEL: Sign-In Form Container */}
-        <div style={styles.formPanel}>
+        <div className="rn-login-form-panel">
           <div style={styles.card} className="login-card-shadow">
             <div style={styles.header}>
               <h2 style={styles.title}>Welcome Back</h2>
@@ -455,7 +455,7 @@ export const Login: React.FC = () => {
               </div>
 
               {/* Remember Me & Forgot Password Row */}
-              <div style={styles.rememberRow}>
+              <div style={{ ...styles.rememberRow, flexWrap: 'wrap', gap: '8px' }}>
                 <label style={styles.rememberLabel}>
                   <input
                     type="checkbox"
@@ -473,7 +473,7 @@ export const Login: React.FC = () => {
               {/* Visual Security CAPTCHA */}
               <div style={styles.formGroup}>
                 <label style={styles.label}>Security Verification*</label>
-                <div style={styles.captchaRow}>
+                <div className="rn-captcha-row">
                   <div style={styles.captchaBox}>
                     <span style={styles.captchaExpression}>{num1} + {num2} = ?</span>
                   </div>
@@ -483,7 +483,7 @@ export const Login: React.FC = () => {
                     placeholder="Answer"
                     value={captchaInput}
                     onChange={(e) => setCaptchaInput(e.target.value)}
-                    className="glass-input"
+                    className="glass-input rn-captcha-input"
                     style={{ ...styles.fieldInput, paddingLeft: '16px', flex: 1 }}
                   />
                   <button

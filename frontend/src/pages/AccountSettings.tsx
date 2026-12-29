@@ -368,9 +368,9 @@ export const AccountSettings: React.FC = () => {
     : auditLogs.filter(log => log.category === auditFilter);
 
   return (
-    <div style={styles.container}>
+    <div className="rn-settings-container">
       <div style={styles.header}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: `${accentColor}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Sliders size={22} color={accentColor} />
           </div>
@@ -383,7 +383,7 @@ export const AccountSettings: React.FC = () => {
 
       <div style={styles.mainLayout}>
         {/* LEFT SIDEBAR NAVIGATION */}
-        <div style={styles.sidebar} className="glass-panel">
+        <div className="glass-panel rn-settings-sidebar">
           <button
             type="button"
             onClick={() => setActiveTab('security')}
@@ -491,7 +491,7 @@ export const AccountSettings: React.FC = () => {
         </div>
 
         {/* RIGHT CONTENT PANEL */}
-        <div style={styles.contentPane} className="glass-panel">
+        <div className="glass-panel rn-settings-content">
           
           {/* 1. SECURITY TAB */}
           {activeTab === 'security' && (
@@ -713,10 +713,10 @@ export const AccountSettings: React.FC = () => {
                 </div>
 
                 {/* Salary Expectations & Work Mode */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-2">
                   <div>
                     <label style={styles.label}>Minimum Base Salary Goal</label>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <select value={salaryCurrency} onChange={(e) => setSalaryCurrency(e.target.value)} style={{ ...styles.select, width: '100px' }}>
                         <option value="USD">USD ($)</option>
                         <option value="INR">INR (₹)</option>
@@ -727,7 +727,7 @@ export const AccountSettings: React.FC = () => {
                         type="number"
                         value={salaryTarget}
                         onChange={(e) => setSalaryTarget(e.target.value)}
-                        style={styles.input}
+                        style={{ ...styles.input, flex: 1, minWidth: '120px' }}
                         placeholder="120000"
                       />
                     </div>
@@ -960,12 +960,12 @@ export const AccountSettings: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div>
                   <label style={styles.label}>Personal API Bearer Token</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <input
                       type="text"
                       readOnly
                       value={apiKey}
-                      style={{ ...styles.input, fontFamily: 'monospace', fontWeight: 600 }}
+                      style={{ ...styles.input, flex: '1 1 200px', minWidth: 0, fontFamily: 'monospace', fontWeight: 600 }}
                     />
                     <button type="button" onClick={handleCopyKey} className="btn-secondary" style={{ padding: '10px 14px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       <Copy size={16} />
@@ -991,12 +991,12 @@ export const AccountSettings: React.FC = () => {
 
                 <div>
                   <label style={styles.label}>Webhook Endpoint URL</label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <input
                       type="text"
                       value={webhookUrl}
                       onChange={(e) => setWebhookUrl(e.target.value)}
-                      style={styles.input}
+                      style={{ ...styles.input, flex: '1 1 200px', minWidth: 0 }}
                     />
                     <button
                       type="button"
@@ -1239,7 +1239,7 @@ export const AccountSettings: React.FC = () => {
       {/* 2FA SETUP MODAL */}
       {show2FAModal && (
         <div style={styles.modalOverlay}>
-          <div style={styles.modalBox} className="glass-panel">
+          <div style={styles.modalBox} className="glass-panel rn-dash-modal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <QrCode size={24} color={accentColor} />
@@ -1425,6 +1425,8 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
     padding: '12px 16px',
     background: '#F8FAFC',
     borderRadius: '12px',
@@ -1434,6 +1436,8 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
     padding: '12px 16px',
     background: '#F8FAFC',
     borderRadius: '10px',

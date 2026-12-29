@@ -64,7 +64,7 @@ export const StreakCard: React.FC = () => {
 
   return (
     <div className="glass-panel" style={{ padding: '20px', borderRadius: '12px', background: 'linear-gradient(135deg, rgba(249,115,22,0.08) 0%, rgba(234,88,12,0.02) 100%)', border: '1px solid rgba(249,115,22,0.2)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Flame size={24} color="#f97316" style={{ filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.6))' }} />
           <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -76,7 +76,7 @@ export const StreakCard: React.FC = () => {
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+      <div className="rn-streak-grid">
         <div style={{ background: 'var(--glass-bg)', padding: '12px', borderRadius: '8px', border: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Award size={18} color="#eab308" />
           <div>

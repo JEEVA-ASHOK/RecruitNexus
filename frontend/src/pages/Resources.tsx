@@ -35,13 +35,13 @@ export const Resources: React.FC = () => {
   ];
 
   return (
-    <div style={styles.container}>
+    <div className="rn-page-wrap-1200">
       <div style={styles.header}>
         <h1 style={styles.title} className="text-gradient">Career Hub & Resources</h1>
         <p style={styles.subtitle}>Equip yourself with ATS-ready resume outlines, interview preparation guidelines, and tech roadmaps.</p>
       </div>
 
-      <div style={styles.grid}>
+      <div className="rn-resources-grid">
         
         {/* Left Side: Study Resources */}
         <div style={styles.resourcesList}>
@@ -175,6 +175,8 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap' as const,
+    gap: '8px',
     marginBottom: '14px',
   },
   resourceTitle: {

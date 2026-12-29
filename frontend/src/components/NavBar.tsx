@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Briefcase, User as UserIcon, LogOut, LayoutDashboard, Globe, Clock, ChevronDown, Settings, Check, UserCheck, FileText, Bookmark } from 'lucide-react';
+import { Briefcase, User as UserIcon, LogOut, LayoutDashboard, Globe, Clock, ChevronDown, Settings, Check, UserCheck, FileText, Bookmark, Menu, X } from 'lucide-react';
 import { t } from '../i18n';
 import { useLanguage } from '../context/LanguageContext';
 import { apiRequest, fetchOwnProfilePhotoBlob, clearOwnProfilePhotoCache } from '../api';
@@ -20,9 +20,16 @@ export const NavBar: React.FC = () => {
   const [navInterviews, setNavInterviews] = useState<any[]>([]);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showLangSubmenu, setShowLangSubmenu] = useState(false);
+  const [showMobileLangSubmenu, setShowMobileLangSubmenu] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false
+  );
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const burgerBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
   const userPhotoUrlRef = useRef<string | null>(null);
 
   const revokeUserPhotoUrl = () => {
@@ -152,6 +159,50 @@ export const NavBar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 768px)');
+    const handleMediaChange = (e: MediaQueryListEvent) => {
+      setIsMobileViewport(e.matches);
+      if (!e.matches) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    setIsMobileViewport(mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener('change', handleMediaChange);
+  }, []);
+
+  // Automatically close mobile menu and dropdowns on route navigation
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setShowProfileMenu(false);
+    setShowLangSubmenu(false);
+    setShowMobileLangSubmenu(false);
+  }, [location.pathname, location.search]);
+
+  // Escape key, focus management & scroll lock while mobile drawer is open
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        burgerBtnRef.current?.focus();
+      }
+    };
+
+    const previousBodyOverflowY = document.body.style.overflowY;
+    document.body.style.overflowY = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    drawerCloseBtnRef.current?.focus();
+
+    return () => {
+      document.body.style.overflowY = previousBodyOverflowY;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
+
   const formatDateTime = (date: Date) => {
     const options: Intl.DateTimeFormatOptions = {
       weekday: 'short',
@@ -173,6 +224,7 @@ export const NavBar: React.FC = () => {
     setUserPhoto(null);
     window.dispatchEvent(new Event('profile-photo-updated'));
     setShowProfileMenu(false);
+    setIsMobileMenuOpen(false);
     navigate('/login');
   };
 
@@ -181,6 +233,7 @@ export const NavBar: React.FC = () => {
     localStorage.setItem('portalLang', selected);
     window.dispatchEvent(new Event('language-changed'));
     setShowLangSubmenu(false);
+    setShowMobileLangSubmenu(false);
   };
 
   const isActive = (path: string) => {
@@ -189,20 +242,21 @@ export const NavBar: React.FC = () => {
   };
 
   return (
-    <nav style={styles.nav}>
-      <div style={styles.container}>
+    <>
+    <nav className="rn-navbar">
+      <div className="rn-nav-container">
         {/* LOGO CONTAINER */}
-        <Link to="/" style={styles.logoContainer}>
-          <div style={styles.logoBadge}>
+        <Link to="/" className="rn-nav-logo">
+          <div className="rn-nav-logo-badge">
             <Briefcase size={22} color="#FFFFFF" />
           </div>
-          <span style={styles.logoText}>
+          <span className="rn-nav-logo-text">
             Recruit<span style={{ color: '#2563EB', fontWeight: 800 }}>Nexus</span>
           </span>
         </Link>
 
-        {/* NAVIGATION LINKS */}
-        <div style={styles.navLinks}>
+        {/* DESKTOP NAVIGATION LINKS */}
+        <div className="rn-nav-desktop-links">
           <Link 
             to="/" 
             className={`nav-item-link ${isActive('/') ? 'active-link' : ''}`}
@@ -254,13 +308,15 @@ export const NavBar: React.FC = () => {
 
           {/* USER PROFILE SECTION WITH INTEGRATED LANGUAGE SUBMENU */}
           {user ? (
-            <div style={styles.userSection} ref={menuRef}>
-              <NotificationCenter 
-                applications={navApplications} 
-                interviews={navInterviews} 
-                isRecruiter={user.role === 'Recruiter' || user.role === 'Admin'} 
-                onActionComplete={() => window.dispatchEvent(new Event('interview-action-completed'))}
-              />
+            <div className="rn-nav-user-section" ref={menuRef}>
+              {!isMobileViewport && (
+                <NotificationCenter 
+                  applications={navApplications} 
+                  interviews={navInterviews} 
+                  isRecruiter={user.role === 'Recruiter' || user.role === 'Admin'} 
+                  onActionComplete={() => window.dispatchEvent(new Event('interview-action-completed'))}
+                />
+              )}
 
               <div style={{ position: 'relative' }}>
                 <button 
@@ -394,7 +450,7 @@ export const NavBar: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div style={styles.authButtons} ref={menuRef}>
+            <div className="rn-nav-auth-buttons" ref={menuRef}>
               {/* GUEST COMPACT LANGUAGE TRIGGER */}
               <div style={{ position: 'relative' }}>
                 <button 
@@ -437,8 +493,318 @@ export const NavBar: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* MOBILE TOP BAR ACTIONS (<= 768px) */}
+        <div className="rn-nav-mobile-actions">
+          {user && isMobileViewport && (
+            <NotificationCenter
+              applications={navApplications}
+              interviews={navInterviews}
+              isRecruiter={user.role === 'Recruiter' || user.role === 'Admin'}
+              onActionComplete={() => window.dispatchEvent(new Event('interview-action-completed'))}
+            />
+          )}
+          <button
+            ref={burgerBtnRef}
+            type="button"
+            className="rn-nav-burger-btn"
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="rn-mobile-nav-drawer"
+            onClick={() => {
+              setIsMobileMenuOpen((prev) => !prev);
+              setShowLangSubmenu(false);
+              setShowMobileLangSubmenu(false);
+            }}
+          >
+            {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
       </div>
     </nav>
+
+    {/* MOBILE NAVIGATION DRAWER (z-index 900; strictly below application modals >= 999) */}
+    {isMobileMenuOpen && (
+      <>
+        <div
+          className="rn-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+        <aside
+          id="rn-mobile-nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile Navigation"
+          className="rn-mobile-drawer"
+        >
+          <div className="rn-mobile-drawer-header">
+            <Link
+              to="/"
+              className="rn-nav-logo"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              <div className="rn-nav-logo-badge">
+                <Briefcase size={20} color="#FFFFFF" />
+              </div>
+              <span className="rn-nav-logo-text" style={{ fontSize: '1.18rem' }}>
+                Recruit<span style={{ color: '#2563EB', fontWeight: 800 }}>Nexus</span>
+              </span>
+            </Link>
+            <button
+              ref={drawerCloseBtnRef}
+              type="button"
+              className="rn-mobile-close-btn"
+              aria-label="Close navigation menu"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                burgerBtnRef.current?.focus();
+              }}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="rn-mobile-drawer-body">
+            {user && (
+              <div className="rn-mobile-user-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  {userPhoto ? (
+                    <img src={userPhoto} alt="Profile" style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                  ) : (
+                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <UserIcon size={18} color="#2563EB" />
+                    </div>
+                  )}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 700, color: '#111827', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {user.fullName}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#6B7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {user.email}
+                    </div>
+                  </div>
+                  <span className="badge badge-purple" style={{ fontSize: '0.68rem', padding: '2px 8px', flexShrink: 0 }}>
+                    {user.role}
+                  </span>
+                </div>
+                <div style={{ paddingTop: '6px', borderTop: '1px solid #E5E7EB' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, color: '#2563EB', marginBottom: '4px' }}>
+                    <span>{t('navbar.profile_pct', { pct: completionPct })}</span>
+                  </div>
+                  <div style={{ width: '100%', height: '6px', background: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ width: `${completionPct}%`, height: '100%', background: '#2563EB', borderRadius: '3px', transition: 'width 0.3s ease' }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <Link
+              to="/"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/') ? 'active-link' : ''}`}
+            >
+              {t('navbar.home')}
+            </Link>
+            <Link
+              to="/jobs"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/jobs') ? 'active-link' : ''}`}
+            >
+              {t('navbar.jobs')}
+            </Link>
+            <Link
+              to="/companies"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/companies') ? 'active-link' : ''}`}
+            >
+              {t('navbar.companies')}
+            </Link>
+            <Link
+              to="/ai-tools"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/ai-tools') ? 'active-link' : ''}`}
+            >
+              {t('navbar.ai_tools')}
+            </Link>
+            <Link
+              to="/resources"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/resources') ? 'active-link' : ''}`}
+            >
+              {t('navbar.resources')}
+            </Link>
+            <Link
+              to="/pricing"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link ${isActive('/pricing') ? 'active-link' : ''}`}
+            >
+              {t('navbar.pricing')}
+            </Link>
+            <Link
+              to="/employers"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`rn-mobile-nav-link employers-cta ${isActive('/employers') ? 'active-link' : ''}`}
+            >
+              {t('navbar.for_employers')}
+            </Link>
+
+            <div className="rn-mobile-section-divider" />
+
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    if (location.pathname !== '/dashboard') navigate('/dashboard');
+                    setTimeout(() => {
+                      window.dispatchEvent(new Event('open-personal-info-modal'));
+                    }, 100);
+                  }}
+                  className="rn-mobile-action-btn"
+                >
+                  <UserCheck size={17} color="#2563EB" />
+                  <span>{t('navbar.personal_info')}</span>
+                </button>
+
+                <Link
+                  to="/saved-jobs"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="rn-mobile-action-btn"
+                >
+                  <Bookmark size={17} color="#2563EB" />
+                  <span>{t('navbar.saved_jobs')}</span>
+                </Link>
+
+                <Link
+                  to="/dashboard"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="rn-mobile-action-btn"
+                >
+                  <Briefcase size={17} color="#4B5563" />
+                  <span>{t('navbar.professional_profile')}</span>
+                </Link>
+
+                <Link
+                  to="/dashboard"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="rn-mobile-action-btn"
+                >
+                  <FileText size={17} color="#4B5563" />
+                  <span>{t('navbar.resume_docs')}</span>
+                </Link>
+
+                <Link
+                  to="/settings"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="rn-mobile-action-btn"
+                >
+                  <Settings size={17} color="#4B5563" />
+                  <span>{t('navbar.account_settings')}</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMobileLangSubmenu((prev) => !prev)}
+                  className="rn-mobile-action-btn"
+                >
+                  <Globe size={17} color="#4B5563" />
+                  <span>{t('navbar.language')} ({lang})</span>
+                  <ChevronDown size={15} color="#6B7280" style={{ marginLeft: 'auto', transform: showMobileLangSubmenu ? 'rotate(180deg)' : 'none' }} />
+                </button>
+
+                {showMobileLangSubmenu && (
+                  <div style={styles.langSubmenuBox}>
+                    {languagesList.map((l) => (
+                      <button
+                        key={l.name}
+                        type="button"
+                        onClick={() => handleSelectLang(l.name)}
+                        style={{
+                          ...styles.langOptionBtn,
+                          background: lang === l.name ? '#EFF6FF' : 'none',
+                          color: lang === l.name ? '#2563EB' : '#374151',
+                          fontWeight: lang === l.name ? 700 : 500,
+                        }}
+                      >
+                        <span>{l.label}</span>
+                        {lang === l.name && <Check size={14} color="#2563EB" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="rn-mobile-section-divider" />
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rn-mobile-action-btn"
+                  style={{ color: '#DC2626', fontWeight: 600 }}
+                >
+                  <LogOut size={17} color="#DC2626" />
+                  <span>{t('navbar.sign_out')}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileLangSubmenu((prev) => !prev)}
+                  className="rn-mobile-action-btn"
+                >
+                  <Globe size={17} color="#4B5563" />
+                  <span>{t('navbar.language')} ({lang})</span>
+                  <ChevronDown size={15} color="#6B7280" style={{ marginLeft: 'auto', transform: showMobileLangSubmenu ? 'rotate(180deg)' : 'none' }} />
+                </button>
+
+                {showMobileLangSubmenu && (
+                  <div style={styles.langSubmenuBox}>
+                    {languagesList.map((l) => (
+                      <button
+                        key={l.name}
+                        type="button"
+                        onClick={() => handleSelectLang(l.name)}
+                        style={{
+                          ...styles.langOptionBtn,
+                          background: lang === l.name ? '#EFF6FF' : 'none',
+                          color: lang === l.name ? '#2563EB' : '#374151',
+                          fontWeight: lang === l.name ? 700 : 500,
+                        }}
+                      >
+                        <span>{l.label}</span>
+                        {lang === l.name && <Check size={14} color="#2563EB" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+                  <Link
+                    to="/login"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="btn-secondary"
+                    style={{ textAlign: 'center', minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
+                  >
+                    {t('sign_in')}
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="btn-primary"
+                    style={{ textAlign: 'center', minHeight: '44px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
+                  >
+                    Get Started
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </>
+    )}
+    </>
   );
 };
 

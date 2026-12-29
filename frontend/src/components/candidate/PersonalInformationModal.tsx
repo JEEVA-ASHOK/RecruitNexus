@@ -179,7 +179,7 @@ export const PersonalInformationModal: React.FC<PersonalInformationModalProps> =
   };
 
   return (
-    <div style={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="personal-info-title">
+    <div className="rn-modal-overlay" style={{ ...styles.overlay, zIndex: 9999 }} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="personal-info-title">
       <div style={styles.modalCard} onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div style={styles.modalHeader}>
@@ -470,7 +470,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   grid2Col: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
     gap: '16px',
   },
   fieldGroup: {

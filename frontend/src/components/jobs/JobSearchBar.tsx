@@ -35,7 +35,7 @@ export const JobSearchBar: React.FC<JobSearchBarProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Main Search Input Bar */}
       <div 
-        className="glass-panel"
+        className="glass-panel rn-job-search-panel"
         style={{
           padding: '12px 16px',
           borderRadius: '16px',
@@ -49,7 +49,7 @@ export const JobSearchBar: React.FC<JobSearchBarProps> = ({
         }}
       >
         {/* Field 1: Title / Skills / Company */}
-        <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div className="rn-job-search-field" style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Job Title, Skills, or Company
           </label>
@@ -88,7 +88,7 @@ export const JobSearchBar: React.FC<JobSearchBarProps> = ({
         <div style={{ width: '1px', height: '40px', background: '#E2E8F0', display: 'none' }} className="search-divider" />
 
         {/* Field 2: Location */}
-        <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div className="rn-job-search-field" style={{ flex: '1 1 200px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Location
           </label>
@@ -124,7 +124,7 @@ export const JobSearchBar: React.FC<JobSearchBarProps> = ({
         </div>
 
         {/* Field 3: Experience */}
-        <div style={{ flex: '0 1 180px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div className="rn-job-search-field" style={{ flex: '0 1 180px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Experience Level
           </label>
@@ -157,7 +157,7 @@ export const JobSearchBar: React.FC<JobSearchBarProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', marginTop: '16px' }}>
+        <div className="rn-job-search-actions" style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', marginTop: '16px' }}>
           <button
             type="button"
             onClick={onSearch}

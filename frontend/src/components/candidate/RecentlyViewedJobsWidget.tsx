@@ -42,7 +42,7 @@ export const RecentlyViewedJobsWidget: React.FC<RecentlyViewedJobsWidgetProps> =
 
   return (
     <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', background: '#FFFFFF', border: '1px solid #E2E8F0' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
         <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Clock size={20} color="#2563EB" />
           <span>Recently Viewed Jobs ({recentJobs.length})</span>
@@ -53,7 +53,7 @@ export const RecentlyViewedJobsWidget: React.FC<RecentlyViewedJobsWidgetProps> =
         </Link>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '14px' }}>
         {recentJobs.slice(0, 4).map(job => (
           <Link
             key={job.id}

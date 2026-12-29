@@ -30,8 +30,8 @@ export const ForgotPassword: React.FC = () => {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
+    <div className="rn-auth-simple-wrap" style={{ background: '#F8FAFC' }}>
+      <div className="rn-auth-simple-card">
         <div style={styles.header}>
           <h2 style={styles.title}>Reset Password</h2>
           <p style={styles.subtitle}>Enter your email address and we'll send you a secure link to reset your credentials</p>

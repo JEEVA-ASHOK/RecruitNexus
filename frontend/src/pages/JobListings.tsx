@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { apiRequest } from '../api';
 import { 
   Search, MapPin, DollarSign, Calendar, FileText, Send, X, AlertCircle,
-  Briefcase, Check, Bot, Globe, ShieldCheck, Star
+  Briefcase, Check, Bot, Globe, ShieldCheck, Star, SlidersHorizontal, ArrowLeft
 } from 'lucide-react';
 import { Translate } from '../components/Translate';
 import { t } from '../i18n';
@@ -68,6 +68,8 @@ export const JobListings: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [showApplyModal, setShowApplyModal] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   
   // Apply Form State
   const [coverLetter, setCoverLetter] = useState('');
@@ -230,6 +232,7 @@ export const JobListings: React.FC = () => {
 
   const handleSelectJob = (job: Job) => {
     setSelectedJob(job);
+    setMobileDetailOpen(true);
     if (isLoggedIn && userRole === 'Candidate' && user) {
       const uId = user.id || user.userId;
       recordRecentlyViewedJob(job, uId);
@@ -255,6 +258,7 @@ export const JobListings: React.FC = () => {
     setSelectedEducation('All');
     setSearchWhat('');
     setSearchWhere('');
+    setMobileDetailOpen(false);
   };
 
   // Helper to parse salary value from string
@@ -521,8 +525,22 @@ export const JobListings: React.FC = () => {
     { name: 'Wipro', rating: 3.7, logoColor: '#8b5cf6' },
   ];
 
+  const activeFilterCount =
+    selectedDepartments.length +
+    selectedLocations.length +
+    selectedCompanyTypes.length +
+    selectedWorkModes.length +
+    selectedTopCompanies.length +
+    selectedIndustries.length +
+    selectedStipends.length +
+    (selectedType !== 'All' ? 1 : 0) +
+    (selectedDateLimit !== 'All' ? 1 : 0) +
+    (selectedSalaryLimit !== 'All' ? 1 : 0) +
+    (selectedExperience !== 'All' ? 1 : 0) +
+    (selectedEducation !== 'All' ? 1 : 0);
+
   return (
-    <div style={styles.container}>
+    <div className="rn-jobs-container">
       
       {/* ENTERPRISE SEARCH BAR SECTION */}
       <div style={{ marginBottom: '24px' }}>
@@ -533,22 +551,59 @@ export const JobListings: React.FC = () => {
           setSearchWhere={setSearchWhere}
           selectedExperience={selectedExperience}
           setSelectedExperience={setSelectedExperience}
-          onSearch={() => {}}
+          onSearch={() => setMobileDetailOpen(false)}
           onClear={clearAllFilters}
           quickCategories={naukriCategories}
           featuredBrands={featuredBrands}
-          onSelectBrand={(brandName) => setSearchWhat(brandName)}
+          onSelectBrand={(brandName) => {
+            setSearchWhat(brandName);
+            setMobileDetailOpen(false);
+          }}
         />
       </div>
+
+      {/* MOBILE / TABLET FILTER & DETAIL TOOLBAR (<= 1024px) */}
+      {!loading && (
+        <div className="rn-jobs-mobile-toolbar">
+          <button
+            type="button"
+            className="rn-jobs-filter-toggle-btn"
+            aria-expanded={showMobileFilters}
+            aria-controls="rn-jobs-filter-sidebar"
+            onClick={() => setShowMobileFilters((prev) => !prev)}
+          >
+            <SlidersHorizontal size={16} color="#2563EB" />
+            <span>{showMobileFilters ? 'Hide Filters' : 'Filters'}</span>
+            {activeFilterCount > 0 && (
+              <span className="badge badge-purple" style={{ fontSize: '0.72rem', padding: '2px 7px' }}>
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          {selectedJob && !mobileDetailOpen && (
+            <button
+              type="button"
+              className="rn-mobile-only-detail-pill"
+              onClick={() => setMobileDetailOpen(true)}
+            >
+              <span>View Selected Job</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* NAUKRI 3-COLUMN SPLIT LAYOUT */}
       {loading ? (
         <LoadingSpinner fullPage />
       ) : (
-        <div style={styles.splitPaneContainer}>
+        <div className="rn-jobs-split">
           
           {/* Column 1: Left Filters Sidebar */}
-          <div style={styles.filterSidebar}>
+          <div
+            id="rn-jobs-filter-sidebar"
+            className={`rn-jobs-filter-sidebar ${showMobileFilters ? 'is-open' : ''}`}
+          >
             <JobFilters
               selectedType={selectedType}
               setSelectedType={setSelectedType}
@@ -586,10 +641,19 @@ export const JobListings: React.FC = () => {
                 !!searchWhere
               }
             />
+            {showMobileFilters && (
+              <button
+                type="button"
+                className="btn-primary rn-filter-done-btn"
+                onClick={() => setShowMobileFilters(false)}
+              >
+                Show {filteredJobs.length} Matching Jobs
+              </button>
+            )}
           </div>
 
           {/* Column 2: Middle Job Cards List */}
-          <div style={styles.middlePane}>
+          <div className={`rn-jobs-middle-pane ${mobileDetailOpen ? 'rn-mobile-hidden' : ''}`}>
             {/* Active Filters & Results Summary */}
             <div style={{ marginBottom: '16px' }}>
               <JobResultSummary
@@ -622,7 +686,7 @@ export const JobListings: React.FC = () => {
             {/* Filter by Salary Ribbon */}
             <div style={styles.salaryRibbon}>
               <span style={styles.ribbonTitle}>₹ Filter jobs by salary</span>
-              <div style={styles.ribbonCards}>
+              <div className="rn-ribbon-cards">
                 {[
                   { label: '0-3 Lakhs', value: '300000' },
                   { label: '3-6 Lakhs', value: '600000' },
@@ -694,7 +758,7 @@ export const JobListings: React.FC = () => {
                       <div style={styles.registerCtaBanner} className="glass-panel">
                         <div style={styles.ctaDetails}>
                           <h4 style={styles.ctaTitle}>Make the most out of RecruitNexus by registering for free!</h4>
-                          <ul style={styles.ctaChecklist}>
+                          <ul className="rn-cta-checklist">
                             <li>✓ Personalised recommendations</li>
                             <li>✓ Real-time updates</li>
                             <li>✓ Recruiters directly reach out</li>
@@ -795,9 +859,17 @@ export const JobListings: React.FC = () => {
           </div>
 
           {/* Right Column: Sticky Job Details Panel */}
-          <div style={styles.rightPane}>
+          <div className={`rn-jobs-right-pane ${!mobileDetailOpen ? 'rn-mobile-hidden' : ''}`}>
+            <button
+              type="button"
+              className="rn-mobile-back-btn"
+              onClick={() => setMobileDetailOpen(false)}
+            >
+              <ArrowLeft size={16} />
+              <span>Back to Job Listings ({filteredJobs.length})</span>
+            </button>
             {selectedJob ? (
-              <div className="glass-panel" style={styles.detailsStickyPanel}>
+              <div className="glass-panel rn-jobs-details-sticky">
                 <div style={styles.detailsHeader}>
                   <CompanyLogo name={selectedJob.companyName || selectedJob.recruiterName} size={48} style={{ marginBottom: '12px' }} />
                   <h2 style={styles.detailsTitle}>{selectedJob.title}</h2>
@@ -864,7 +936,7 @@ export const JobListings: React.FC = () => {
                     )}
                     
                     {/* Inline Translate Widget */}
-                    <div style={styles.translateWrapper}>
+                    <div className="rn-translate-wrap" style={styles.translateWrapper}>
                       <Translate text="Translate Details" />
                     </div>
                   </div>
@@ -908,7 +980,7 @@ export const JobListings: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div style={styles.emptyDetailsPanel}>
+              <div className="rn-jobs-empty-details">
                 <Briefcase size={48} color="#6B7280" style={{ marginBottom: '16px' }} />
                 <h3>Select a job to view details</h3>
                 <p style={{ fontSize: '0.9rem', color: '#6B7280', maxWidth: '360px', marginTop: '8px', lineHeight: '1.4' }}>
@@ -923,8 +995,8 @@ export const JobListings: React.FC = () => {
 
       {/* Apply Modal */}
       {selectedJob && showApplyModal && (
-        <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={styles.modalContent}>
+        <div className="rn-modal-overlay">
+          <div className="glass-panel rn-modal-content">
             <div style={styles.modalHeader}>
               <div>
                 <span style={styles.modalLabel}>Applying for:</span>
@@ -983,8 +1055,8 @@ export const JobListings: React.FC = () => {
 
       {/* COMPANY PROFILE MODAL */}
       {viewingCompany && (
-        <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={{ ...styles.modalContent, maxWidth: '600px', padding: '28px' }}>
+        <div className="rn-modal-overlay">
+          <div className="glass-panel rn-modal-content" style={{ maxWidth: '600px', padding: '28px' }}>
             <div style={{ ...styles.modalHeader, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 {viewingCompany.logo ? (
@@ -1039,7 +1111,7 @@ export const JobListings: React.FC = () => {
                           <div style={{ fontSize: '0.75rem', color: '#6B7280' }}>📍 {j.location} | 💰 {j.salaryRange || 'Undisclosed'}</div>
                         </div>
                         <button 
-                          onClick={() => { setSelectedJob(j); setViewingCompany(null); }}
+                          onClick={() => { setSelectedJob(j); setViewingCompany(null); setMobileDetailOpen(true); }}
                           className="btn-primary" 
                           style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                         >
@@ -1067,8 +1139,8 @@ export const JobListings: React.FC = () => {
 
       {/* Visual popover overlay modal for Naukri search options */}
       {activeModal && (
-        <div style={styles.modalOverlay}>
-          <div className="glass-panel" style={styles.modalContent}>
+        <div className="rn-modal-overlay">
+          <div className="glass-panel rn-modal-content">
             <div style={styles.modalHeader}>
               <div>
                 <h3 style={styles.modalTitle} className="text-gradient">
@@ -1098,7 +1170,7 @@ export const JobListings: React.FC = () => {
               </div>
             )}
 
-            <div style={styles.modalCheckboxGrid}>
+            <div className="rn-modal-checkbox-grid">
               {/* Department Option Elements */}
               {activeModal === 'department' && [
                 'Data Science & Analytics',

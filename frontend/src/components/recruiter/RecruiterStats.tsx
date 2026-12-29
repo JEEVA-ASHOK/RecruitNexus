@@ -88,7 +88,7 @@ export const RecruiterStats: React.FC<RecruiterStatsProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Top KPI Cards */}
-          <div style={styles.statsGrid}>
+          <div className="rn-recruiter-stats-grid">
             <DashboardCard
               title="Total Applications"
               value={applications.length}
@@ -116,7 +116,7 @@ export const RecruiterStats: React.FC<RecruiterStatsProps> = ({
           </div>
 
           {/* Grid Layout: Hiring Funnel + AI Match Tier Distribution */}
-          <div style={styles.grid}>
+          <div className="rn-recruiter-2col">
             {/* Hiring Funnel Breakdown */}
             <div className="glass-panel" style={styles.card}>
               <div style={styles.cardHeader}>
@@ -163,7 +163,7 @@ export const RecruiterStats: React.FC<RecruiterStatsProps> = ({
                   const pct = applications.length > 0 ? Math.round((item.count / applications.length) * 100) : 0;
                   return (
                     <div key={item.tier} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', flexWrap: 'wrap', gap: '6px' }}>
                         <span className={`badge ${item.badgeClass}`} style={{ fontSize: '0.75rem', padding: '2px 8px' }}>{item.tier}</span>
                         <span style={{ color: '#6B7280' }}>{item.count} ({pct}%)</span>
                       </div>

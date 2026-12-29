@@ -218,7 +218,7 @@ Senior Software Engineer`
   };
 
   return (
-    <div style={styles.container}>
+    <div className="rn-aitools-container">
       {/* HEADER */}
       <div style={styles.header}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '20px', background: '#EFF6FF', border: '1px solid #BFDBFE', marginBottom: '12px' }}>
@@ -282,7 +282,7 @@ Senior Software Engineer`
 
         {/* TAB 1: SALARY PREDICTOR */}
         {activeTab === 'salary' && (
-          <div style={styles.splitGrid}>
+          <div className="rn-aitools-grid-2" style={{ gap: '24px', alignItems: 'start' }}>
             <div className="glass-panel" style={styles.card}>
               <div style={styles.cardHeader}>
                 <DollarSign size={22} color="#2563EB" />
@@ -303,7 +303,7 @@ Senior Software Engineer`
                   </select>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                <div className="rn-aitools-grid-3">
                   <div>
                     <label style={styles.label}>Experience (Years)</label>
                     <input type="number" min={0} max={25} value={experience} onChange={(e) => setExperience(Number(e.target.value))} style={styles.input} />
@@ -529,7 +529,7 @@ Senior Software Engineer`
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="rn-aitools-grid-2">
                   <div style={{ background: '#FFFFFF', padding: '14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
                     <strong style={{ color: '#166534', fontSize: '0.85rem', display: 'block', marginBottom: '8px' }}>Matched Core Skills ({matchResult.matchedSkills.length})</strong>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -564,7 +564,7 @@ Senior Software Engineer`
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+            <div className="rn-aitools-grid-3" style={{ marginBottom: '16px' }}>
               <div>
                 <label style={styles.label}>Target Company Name</label>
                 <input type="text" value={clCompany} onChange={(e) => setClCompany(e.target.value)} style={styles.input} />
@@ -618,7 +618,7 @@ Senior Software Engineer`
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+            <div className="rn-aitools-grid-3" style={{ marginBottom: '16px' }}>
               <div>
                 <label style={styles.label}>Specialization Role</label>
                 <select value={intRole} onChange={(e) => setIntRole(e.target.value)} style={styles.select}>

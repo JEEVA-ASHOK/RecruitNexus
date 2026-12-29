@@ -247,21 +247,21 @@ export const LandingPage: React.FC = () => {
   const currentSlideData = heroSlides[currentSlide];
 
   return (
-    <div style={styles.pageContainer}>
+    <div className="rn-landing-container">
       
       {/* 1. HERO SLIDESHOW SECTION */}
       <section 
-        style={styles.heroWrapper}
+        className="rn-hero-wrapper"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >
         <div 
+          className="rn-hero-slide"
           style={{
-            ...styles.heroSlideCard,
             background: currentSlideData.gradient,
           }}
         >
-          <div style={styles.heroGrid}>
+          <div className="rn-hero-grid">
             
             {/* LEFT COLUMN: TEXT CONTENT & ACTIONS */}
             <div style={styles.heroLeftCol}>
@@ -270,15 +270,15 @@ export const LandingPage: React.FC = () => {
                 <span style={{ color: currentSlideData.accentColor }}>{currentSlideData.badge}</span>
               </div>
 
-              <h1 style={styles.heroTitle}>
+              <h1 className="rn-hero-title">
                 {currentSlideData.title}
               </h1>
 
-              <p style={styles.heroSubtitle}>
+              <p className="rn-hero-subtitle">
                 {currentSlideData.subtitle}
               </p>
 
-              <div style={styles.heroActionRow}>
+              <div className="rn-hero-actions" style={styles.heroActionRow}>
                 <Link 
                   to={currentSlideData.primaryLink} 
                   className="btn-primary" 
@@ -348,7 +348,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               {/* FLOATING DECORATIVE GLASS BADGES */}
-              <div style={styles.floatingGlassBadgeTop}>
+              <div className="rn-hero-floating-badge" style={styles.floatingGlassBadgeTop}>
                 <div style={styles.floatingIconBg}>
                   <Target size={18} color={currentSlideData.accentColor} />
                 </div>
@@ -358,7 +358,7 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div style={styles.floatingGlassBadgeBottom}>
+              <div className="rn-hero-floating-badge" style={styles.floatingGlassBadgeBottom}>
                 <div style={{ ...styles.floatingIconBg, background: '#DCFCE7' }}>
                   <CheckCircle2 size={18} color="#16A34A" />
                 </div>
@@ -374,7 +374,7 @@ export const LandingPage: React.FC = () => {
           {/* CAROUSEL ARROW CONTROLS */}
           <button 
             onClick={() => setCurrentSlide((prev) => (prev === 0 ? heroSlides.length - 1 : prev - 1))}
-            style={styles.carouselArrowPrev}
+            className="rn-carousel-arrow-prev"
             aria-label="Previous Slide"
           >
             <ChevronLeft size={22} color="#374151" />
@@ -382,14 +382,14 @@ export const LandingPage: React.FC = () => {
 
           <button 
             onClick={() => setCurrentSlide((prev) => (prev + 1) % heroSlides.length)}
-            style={styles.carouselArrowNext}
+            className="rn-carousel-arrow-next"
             aria-label="Next Slide"
           >
             <ChevronRight size={22} color="#374151" />
           </button>
 
           {/* CAROUSEL INDICATOR DOTS */}
-          <div style={styles.carouselDotsContainer}>
+          <div className="rn-carousel-dots">
             {heroSlides.map((_, idx) => (
               <button
                 key={idx}
@@ -406,11 +406,11 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* 2. JOB SEARCH PANEL */}
-        <form onSubmit={handleSearch} style={styles.searchCard}>
-          <div style={styles.searchGroup}>
+        <form onSubmit={handleSearch} className="rn-landing-search-card">
+          <div className="rn-landing-search-group">
             <label style={styles.searchLabel}>Job Title or Skills</label>
             <div style={styles.inputWrapper}>
-              <Search size={20} color="#6B7280" />
+              <Search size={20} color="#6B7280" style={{ flexShrink: 0 }} />
               <input
                 type="text"
                 placeholder="e.g. React Developer, Python, Data Scientist"
@@ -421,12 +421,12 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
           
-          <div style={styles.searchDivider} />
+          <div className="rn-landing-search-divider" />
 
-          <div style={styles.searchGroup}>
+          <div className="rn-landing-search-group">
             <label style={styles.searchLabel}>Location</label>
             <div style={styles.inputWrapper}>
-              <MapPin size={20} color="#6B7280" />
+              <MapPin size={20} color="#6B7280" style={{ flexShrink: 0 }} />
               <input
                 type="text"
                 placeholder="City, State, or Remote"
@@ -437,12 +437,12 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          <div style={styles.searchDivider} />
+          <div className="rn-landing-search-divider" />
 
-          <div style={styles.searchGroup}>
+          <div className="rn-landing-search-group">
             <label style={styles.searchLabel}>Experience Level</label>
             <div style={styles.inputWrapper}>
-              <Briefcase size={20} color="#6B7280" />
+              <Briefcase size={20} color="#6B7280" style={{ flexShrink: 0 }} />
               <select
                 value={selectedExperience}
                 onChange={(e) => setSelectedExperience(e.target.value)}
@@ -459,34 +459,34 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary" style={styles.searchBtn}>
+          <button type="submit" className="btn-primary rn-landing-search-btn">
             <span>Search Jobs</span>
             <ArrowRight size={18} />
           </button>
         </form>
 
         {/* 3. PLATFORM STATISTICS ROW */}
-        <div style={styles.statsGrid}>
-          <div style={styles.statCard}>
-            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+        <div className="rn-stats-grid">
+          <div className="rn-stat-card">
+            <span className="rn-stat-number" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.activeJobs != null ? formatStatNumber(animActiveJobs) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Active Job Openings</span>
           </div>
-          <div style={styles.statCard}>
-            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+          <div className="rn-stat-card">
+            <span className="rn-stat-number" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.hiringCompanies != null ? formatStatNumber(animCompanies) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Hiring Companies</span>
           </div>
-          <div style={styles.statCard}>
-            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+          <div className="rn-stat-card">
+            <span className="rn-stat-number" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.qualifiedCandidates != null ? formatStatNumber(animCandidates) : 'N/A'}
             </span>
             <span style={styles.statLabel}>Qualified Candidates</span>
           </div>
-          <div style={styles.statCard}>
-            <span style={{ ...styles.statNumber, fontVariantNumeric: 'tabular-nums' }}>
+          <div className="rn-stat-card">
+            <span className="rn-stat-number" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {loadingStats ? <span className="skeleton-shimmer" style={{ display: 'inline-block', width: '68px', height: '30px' }} /> : stats?.aiMatchAccuracy != null ? formatStatNumber(animAccuracy, true) : 'N/A'}
             </span>
             <span style={styles.statLabel}>AI Match Accuracy</span>
@@ -495,14 +495,14 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 4. POPULAR JOB CATEGORIES */}
-      <section style={styles.section}>
+      <section className="rn-section">
         <div style={styles.sectionHeader}>
           <span style={styles.badgeLabel}>Explore Roles</span>
-          <h2 style={styles.sectionTitle}>Popular Job Categories</h2>
+          <h2 className="rn-section-title">Popular Job Categories</h2>
           <p style={styles.sectionSubtitle}>Discover high-demand technology tracks curated across enterprise hiring partners</p>
         </div>
 
-        <div style={styles.categoriesGrid}>
+        <div className="rn-categories-grid">
           {popularCategories.map((cat, idx) => (
             <div 
               key={idx} 
@@ -522,15 +522,15 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 5. FEATURED / LATEST JOBS */}
-      <section style={{ ...styles.section, background: '#F8FAFC', borderRadius: '24px', padding: '60px 40px', border: '1px solid #E5E7EB' }}>
+      <section className="rn-section rn-surface-section" style={{ border: '1px solid #E5E7EB' }}>
         <div style={styles.sectionHeader}>
           <span style={styles.badgeLabel}>Live Opportunities</span>
-          <h2 style={styles.sectionTitle}>Featured Job Listings</h2>
+          <h2 className="rn-section-title">Featured Job Listings</h2>
           <p style={styles.sectionSubtitle}>Explore recent job postings seeking qualified talent across engineering & AI teams</p>
         </div>
 
         {loadingJobs ? (
-          <div style={styles.jobsGrid}>
+          <div className="rn-jobs-grid">
             {[0, 1, 2].map((idx) => (
               <div key={idx} style={{ ...styles.jobCard, display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div className="skeleton-shimmer" style={{ width: '68%', height: '20px' }} />
@@ -541,7 +541,7 @@ export const LandingPage: React.FC = () => {
             ))}
           </div>
         ) : featuredJobs.length > 0 ? (
-          <div style={styles.jobsGrid}>
+          <div className="rn-jobs-grid">
             {featuredJobs.map((job, idx) => (
               <div key={job.id} className="interactive-card stagger-card" style={{ ...styles.jobCard, animationDelay: `${Math.min(idx, 6) * 50}ms` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
@@ -600,15 +600,15 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 6. TRUSTED ENTERPRISE HIRING PARTNERS & 360 ORBIT SPHERE */}
-      <section style={styles.section}>
+      <section className="rn-section">
         <div style={styles.sectionHeader}>
-          <h2 style={styles.sectionTitle}>Featured Hiring Partners</h2>
+          <h2 className="rn-section-title">Featured Hiring Partners</h2>
           <p style={styles.sectionSubtitle}>Top technology leaders actively recruiting talent through the RecruitNexus ecosystem</p>
         </div>
 
         {/* Dynamic 360-Degree Revolving Company Orbit Sphere */}
         <CompanyOrbitSphere brands={featuredBrands} />
-        <div style={styles.companiesGrid}>
+        <div className="rn-companies-grid">
           {featuredBrands.map((brand, idx) => (
             <div key={idx} style={styles.companyCard}>
               <div style={styles.companyHeader}>
@@ -629,14 +629,14 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 7. WHY RECRUITNEXUS (4 FEATURE CARDS) */}
-      <section style={{ ...styles.section, background: '#F8FAFC', borderRadius: '24px', padding: '60px 40px', margin: '40px 0' }}>
+      <section className="rn-section rn-surface-section" style={{ margin: '40px 0' }}>
         <div style={styles.sectionHeader}>
           <span style={styles.badgeLabel}>Why RecruitNexus</span>
-          <h2 style={styles.sectionTitle}>Built for Modern Recruitment Teams</h2>
+          <h2 className="rn-section-title">Built for Modern Recruitment Teams</h2>
           <p style={styles.sectionSubtitle}>Integrated tools designed to streamline sourcing, evaluation, and candidate engagement.</p>
         </div>
 
-        <div style={styles.whyGrid}>
+        <div className="rn-why-grid">
           {whyRecruitNexus.map((item, idx) => (
             <div key={idx} style={styles.whyCard}>
               <div style={styles.whyIconBox}>{item.icon}</div>
@@ -648,14 +648,14 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 8. FINAL CTA SECTION (PREMIUM DARK BLUE GRADIENT) */}
-      <section style={styles.finalCtaBanner}>
+      <section className="rn-final-cta">
         <div style={styles.finalCtaContent}>
           <div style={styles.finalCtaBadge}>
             <Zap size={14} color="#60A5FA" />
             <span>Ready for Your Next Career Move?</span>
           </div>
-          <h2 style={styles.finalCtaTitle}>Your Next Opportunity is Waiting</h2>
-          <p style={styles.finalCtaSubtitle}>
+          <h2 className="rn-final-cta-title">Your Next Opportunity is Waiting</h2>
+          <p className="rn-final-cta-subtitle">
             Take the first step towards your career. Join thousands of candidates and recruiters using RecruitNexus AI today.
           </p>
           <div style={styles.finalCtaButtons}>

@@ -58,13 +58,13 @@ export const Pricing: React.FC = () => {
   ];
 
   return (
-    <div style={styles.container}>
+    <div className="rn-page-wrap-1000">
       <div style={styles.header}>
         <h1 style={styles.title} className="text-gradient">Flexible Recruitment Pricing</h1>
         <p style={styles.subtitle}>Empower your recruitment team with Gemini AI job-matching, resume parser filters, and candidate pipeline tracking.</p>
 
         {/* Pricing Toggle */}
-        <div style={styles.toggleContainer}>
+        <div style={{ ...styles.toggleContainer, flexWrap: 'wrap', justifyContent: 'center' }}>
           <span style={{ ...styles.toggleLabel, color: !isYearly ? '#2563EB' : '#4B5563' }}>Monthly</span>
           <button 
             onClick={() => setIsYearly(!isYearly)} 
@@ -82,7 +82,7 @@ export const Pricing: React.FC = () => {
         </div>
       </div>
 
-      <div style={styles.grid}>
+      <div className="rn-pricing-grid">
         {plans.map((p, idx) => {
           const price = isYearly ? p.yearlyPrice : p.monthlyPrice;
           

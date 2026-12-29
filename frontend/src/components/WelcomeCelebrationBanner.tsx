@@ -243,6 +243,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     padding: '16px 20px',
     gap: '16px',
+    flexWrap: 'wrap',
   },
   iconBox: {
     width: '44px',

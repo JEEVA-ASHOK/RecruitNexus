@@ -34,7 +34,7 @@ export const DashboardCard: React.FC<DashboardCardProps> = ({
   const renderedValue = parsed.isNumeric ? `${animatedNumber}${parsed.suffix}` : value;
 
   return (
-    <div className="glass-panel interactive-card" style={styles.card}>
+    <div className="glass-panel interactive-card rn-dashboard-card">
       <div style={styles.header}>
         <span style={styles.title}>{title}</span>
         <div className="card-icon-badge" style={{ ...styles.iconContainer, color: accentColor, backgroundColor: `${accentColor}15`, border: `1px solid ${accentColor}30` }}>

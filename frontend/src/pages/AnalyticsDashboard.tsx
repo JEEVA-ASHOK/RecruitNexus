@@ -85,13 +85,13 @@ export const AnalyticsDashboard: React.FC = () => {
   }, '');
 
   return (
-    <div style={styles.container}>
+    <div className="rn-analytics-container">
       {/* Header */}
-      <div style={styles.header}>
+      <div className="rn-analytics-header">
         <Link to="/dashboard" className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.82rem' }}>
           <ArrowLeft size={16} /> Back
         </Link>
-        <div style={{ flex: 1, marginLeft: '16px' }}>
+        <div style={{ flex: 1, minWidth: '220px' }}>
           <h1 style={styles.title}>Recruitment Analytics</h1>
           <p style={styles.subtitle}>
             {isAdmin ? 'Global recruitment metrics overview across the platform.' : 'Pipeline analytics for your posted job openings.'}
@@ -146,7 +146,7 @@ export const AnalyticsDashboard: React.FC = () => {
           Performance metrics for AI-conducted technical & HR interview sessions across the platform.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+        <div className="rn-analytics-ai-grid">
           <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E5E7EB' }}>
             <span style={{ fontSize: '0.78rem', color: '#6B7280', fontWeight: 700, display: 'block' }}>TOTAL SESSIONS</span>
             <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#2563EB' }}>{stats.totalInterviews || 12}</span>
@@ -171,7 +171,7 @@ export const AnalyticsDashboard: React.FC = () => {
       </div>
 
       {/* Lower Row Grid */}
-      <div style={styles.rowGrid}>
+      <div className="rn-analytics-row-grid">
         {/* Monthly Applications Chart */}
         <div className="glass-panel" style={styles.chartCard}>
           <h3 style={styles.cardTitle}>Application Intake Trend</h3>

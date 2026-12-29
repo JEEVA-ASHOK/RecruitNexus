@@ -443,10 +443,10 @@ export const CandidateDashboard: React.FC = () => {
   }
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '30px 20px' }}>
+    <div className="rn-candidate-container">
       {/* Header Banner */}
-      <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', minWidth: 0 }}>
           <div style={{ position: 'relative' }}>
             <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'linear-gradient(135deg, #2563EB, #4facfe)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '2rem', fontWeight: 800, overflow: 'hidden' }}>
               {profilePhoto ? (
@@ -475,7 +475,7 @@ export const CandidateDashboard: React.FC = () => {
         </div>
 
         {/* Tab Buttons */}
-        <div style={{ display: 'flex', gap: '8px', background: 'var(--glass-bg)', padding: '4px', borderRadius: '10px', border: '1px solid var(--glass-border)' }}>
+        <div className="rn-candidate-tabs">
           <button
             onClick={() => setActiveTab('overview')}
             className={`btn-secondary ${activeTab === 'overview' ? 'active' : ''}`}
@@ -555,7 +555,7 @@ export const CandidateDashboard: React.FC = () => {
           })()}
 
           {/* Top Metrics Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+          <div className="rn-metrics-grid">
             <div className="glass-panel interactive-card" style={{ padding: '20px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div className="card-icon-badge" style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(59,130,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3b82f6' }}>
                 <FileText size={24} />
@@ -820,7 +820,7 @@ export const CandidateDashboard: React.FC = () => {
               })()}
 
               {/* First Day Agenda & Manager Note */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div className="rn-dash-grid-2">
                 <div className="glass-panel" style={{ padding: '24px', borderRadius: '12px' }}>
                   <h3 style={{ margin: '0 0 14px 0', fontSize: '1.05rem', color: '#2563EB', fontWeight: '700' }}>
                     📅 First Day Schedule & Orientation
@@ -853,7 +853,7 @@ export const CandidateDashboard: React.FC = () => {
                 <h3 style={{ margin: '0 0 16px 0', fontSize: '1.1rem', color: '#7C3AED', fontWeight: '700' }}>
                   🚀 30-60-90 Day Professional Success Plan
                 </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+                <div className="rn-dash-grid-3">
                   <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '10px', border: '1px solid #E5E7EB' }}>
                     <span style={{ fontSize: '0.78rem', color: '#2563EB', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>MONTH 1 (30 DAYS)</span>
                     <ul style={{ margin: 0, paddingLeft: '16px', color: '#374151', fontSize: '0.85rem', lineHeight: 1.5 }}>
@@ -941,7 +941,7 @@ export const CandidateDashboard: React.FC = () => {
           </div>
 
           {loadingAts ? (
-            <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '32px', alignItems: 'center' }}>
+            <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '24px', alignItems: 'center' }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
                 <div className="skeleton-shimmer" style={{ width: '140px', height: '140px', borderRadius: '50%' }} />
                 <div className="skeleton-shimmer" style={{ width: '120px', height: '26px', borderRadius: '8px' }} />
@@ -957,7 +957,7 @@ export const CandidateDashboard: React.FC = () => {
           ) : atsAnalysis ? (
             <>
               {/* Score Gauge & Overview Card */}
-              <div className="glass-panel tab-fade-in" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: '220px 1fr', gap: '32px', alignItems: 'center' }}>
+              <div className="glass-panel tab-fade-in rn-dash-sidebar-grid" style={{ padding: '24px', borderRadius: '16px', alignItems: 'center' }}>
                 
                 {/* Circular Score Gauge */}
                 {(() => {
@@ -1033,10 +1033,10 @@ export const CandidateDashboard: React.FC = () => {
               </div>
 
               {/* Detected Skills vs Missing Skills */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div className="rn-dash-grid-2" style={{ gap: '24px' }}>
                 
                 <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
                     <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#16A34A', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span>✅</span> Detected Skills Found ({atsAnalysis.skillsDetected?.length || 0})
                     </h3>
@@ -1079,7 +1079,7 @@ export const CandidateDashboard: React.FC = () => {
                     🎯 Job-Specific Compatibility Breakdown
                   </h3>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '20px', alignItems: 'center' }}>
+                  <div className="rn-dash-sidebar-grid" style={{ gap: '20px', alignItems: 'center' }}>
                     <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', textAlign: 'center', border: '1px solid #E5E7EB' }}>
                       <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#6B7280', display: 'block' }}>TARGET JOB ROLE</span>
                       <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#2563EB', display: 'block', margin: '4px 0 8px 0' }}>
@@ -1118,7 +1118,7 @@ export const CandidateDashboard: React.FC = () => {
               )}
 
               {/* Strengths & Weaknesses */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div className="rn-dash-grid-2" style={{ gap: '24px' }}>
                 <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
                   <h3 style={{ margin: '0 0 14px 0', fontSize: '1.05rem', color: '#2563EB', fontWeight: 800 }}>
                     💪 Resume Strengths
@@ -1158,7 +1158,7 @@ export const CandidateDashboard: React.FC = () => {
               </div>
 
               {/* Recommended Certifications & Suitable Roles */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div className="rn-dash-grid-2" style={{ gap: '24px' }}>
                 <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
                   <h3 style={{ margin: '0 0 14px 0', fontSize: '1.05rem', color: '#16A34A', fontWeight: 800 }}>
                     🎓 Recommended Certifications
@@ -1357,7 +1357,7 @@ export const CandidateDashboard: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
               
               {/* Overall Score & Recommendation Card */}
-              <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', display: 'grid', gridTemplateColumns: '220px 1fr', gap: '32px', alignItems: 'center' }}>
+              <div className="glass-panel rn-dash-sidebar-grid" style={{ padding: '24px', borderRadius: '16px', alignItems: 'center' }}>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
                   <div style={{ 
@@ -1394,11 +1394,11 @@ export const CandidateDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                     <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#111827', fontWeight: 800 }}>
                       AI Interview Assessment Scorecard
                     </h3>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <span className="badge badge-green" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
                         Answered: {interviewEvaluationResult.questionsAnswered ?? (interviewEvaluationResult.qaEvaluations || []).filter((q: any) => q.status === 'Answered').length}
                       </span>
@@ -1413,7 +1413,7 @@ export const CandidateDashboard: React.FC = () => {
                   </p>
 
                   {/* 4 Dimensional Metric Badges */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
+                  <div className="rn-dash-grid-4">
                     <div style={{ background: '#F8FAFC', padding: '12px', borderRadius: '10px', border: '1px solid #E5E7EB', textAlign: 'center' }}>
                       <span style={{ fontSize: '0.75rem', color: '#6B7280', fontWeight: 700, display: 'block' }}>TECHNICAL</span>
                       <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#2563EB' }}>{interviewEvaluationResult.technicalScore}%</span>
@@ -1435,7 +1435,7 @@ export const CandidateDashboard: React.FC = () => {
               </div>
 
               {/* Strengths & Weaknesses */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div className="rn-dash-grid-2" style={{ gap: '24px' }}>
                 <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
                   <h3 style={{ margin: '0 0 14px 0', fontSize: '1.05rem', color: '#16A34A', fontWeight: 800 }}>
                     💪 Candidate Strengths

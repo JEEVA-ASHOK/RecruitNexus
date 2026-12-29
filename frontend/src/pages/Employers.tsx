@@ -42,13 +42,13 @@ export const Employers: React.FC = () => {
     <div style={styles.pageWrapper}>
       {/* 1. HERO SECTION WITH CURVED WAVE */}
       <section style={styles.heroSection}>
-        <div style={styles.heroContainer}>
+        <div className="rn-employers-hero" style={{ padding: '0 20px 80px 20px' }}>
           <div style={styles.heroContent}>
             <div style={styles.heroBadge}>
               <Zap size={16} color="#60A5FA" />
               <span>For Employers & Hiring Managers</span>
             </div>
-            <h1 style={styles.heroTitle}>
+            <h1 className="rn-employers-hero-title" style={{ ...styles.heroTitle }}>
               Let's hire your next great candidate. <span style={styles.highlightText}>Fast.</span>
             </h1>
             <p style={styles.heroSubtitle}>
@@ -93,7 +93,7 @@ export const Employers: React.FC = () => {
               </div>
             </div>
             
-            <div style={styles.heroCardStatsGrid}>
+            <div className="rn-employers-stats-3">
               <div style={styles.miniStatBox}>
                 <div style={styles.miniStatVal}>10x</div>
                 <div style={styles.miniStatLbl}>Faster Screening</div>
@@ -132,7 +132,7 @@ export const Employers: React.FC = () => {
       </section>
 
       {/* 2. 4-STEP HIRING WORKFLOW GRID */}
-      <section style={styles.sectionContainer}>
+      <section className="rn-employers-section">
         <div style={styles.sectionHeader}>
           <span style={styles.subHeadingTag}>END-TO-END HIRING</span>
           <h2 style={styles.sectionTitle}>Manage your hiring from start to finish</h2>
@@ -194,7 +194,7 @@ export const Employers: React.FC = () => {
 
       {/* 3. INTERACTIVE DASHBOARD SHOWCASE TABS */}
       <section style={styles.showcaseSection}>
-        <div style={styles.sectionContainer}>
+        <div className="rn-employers-section">
           <div style={styles.sectionHeader}>
             <span style={styles.subHeadingTag}>RECRUITER WORKSPACE</span>
             <h2 style={styles.sectionTitle}>Your dashboard features</h2>
@@ -240,9 +240,9 @@ export const Employers: React.FC = () => {
           </div>
 
           {/* Active Tab Showcase View */}
-          <div style={styles.tabContentCard}>
+          <div className="rn-employers-preview-card" style={{ display: 'block' }}>
             {activeTab === 'jobs' && (
-              <div style={styles.tabGrid}>
+              <div className="rn-aitools-grid-2" style={{ gap: '32px', alignItems: 'center' }}>
                 <div style={styles.tabTextColumn}>
                   <div style={styles.tabBadge}>
                     <Briefcase size={14} color="#2563EB" />
@@ -290,7 +290,7 @@ export const Employers: React.FC = () => {
             )}
 
             {activeTab === 'candidates' && (
-              <div style={styles.tabGrid}>
+              <div className="rn-aitools-grid-2" style={{ gap: '32px', alignItems: 'center' }}>
                 <div style={styles.tabTextColumn}>
                   <div style={{ ...styles.tabBadge, background: 'rgba(16, 185, 129, 0.1)', color: '#059669' }}>
                     <Sparkles size={14} color="#059669" />
@@ -347,7 +347,7 @@ export const Employers: React.FC = () => {
             )}
 
             {activeTab === 'interviews' && (
-              <div style={styles.tabGrid}>
+              <div className="rn-aitools-grid-2" style={{ gap: '32px', alignItems: 'center' }}>
                 <div style={styles.tabTextColumn}>
                   <div style={{ ...styles.tabBadge, background: 'rgba(245, 158, 11, 0.1)', color: '#D97706' }}>
                     <Calendar size={14} color="#D97706" />
@@ -395,7 +395,7 @@ export const Employers: React.FC = () => {
       </section>
 
       {/* 4. HIRING RESOURCES FOR EVERY STEP */}
-      <section style={styles.sectionContainer}>
+      <section className="rn-employers-section">
         <div style={styles.sectionHeader}>
           <span style={styles.subHeadingTag}>EMPLOYER KNOWLEDGE HUB</span>
           <h2 style={styles.sectionTitle}>Hiring resources for every step of the process</h2>
@@ -404,7 +404,7 @@ export const Employers: React.FC = () => {
           </p>
         </div>
 
-        <div style={styles.resourcesGrid}>
+        <div className="rn-employers-testimonials">
           <div style={styles.resourceCard}>
             <div style={styles.resourceTag}>GUIDE</div>
             <h3 style={styles.resourceTitle}>How to Write Tech Job Descriptions That Attract Top 5% Talent</h3>
@@ -442,7 +442,7 @@ export const Employers: React.FC = () => {
 
       {/* 5. FREQUENTLY ASKED QUESTIONS ACCORDION */}
       <section style={styles.faqSection}>
-        <div style={styles.sectionContainer}>
+        <div className="rn-employers-section">
           <div style={styles.sectionHeader}>
             <span style={styles.subHeadingTag}>GOT QUESTIONS?</span>
             <h2 style={styles.sectionTitle}>Frequently Asked Questions</h2>
@@ -480,7 +480,7 @@ export const Employers: React.FC = () => {
       </section>
 
       {/* 6. BOTTOM CTA BANNER */}
-      <section style={styles.bottomCtaSection}>
+      <section className="rn-employers-section" style={{ ...styles.bottomCtaSection, maxWidth: '100%' }}>
         <div style={styles.bottomCtaContainer}>
           <h2 style={styles.bottomCtaTitle}>Ready to hire your next engineering lead?</h2>
           <p style={styles.bottomCtaSubtitle}>

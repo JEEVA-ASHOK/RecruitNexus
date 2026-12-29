@@ -227,7 +227,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div style={styles.dropdown} className="glass-panel animate-modal">
+        <div style={styles.dropdown} className="glass-panel animate-modal rn-notif-dropdown">
           <div style={styles.header}>
             <span style={styles.headerTitle}>Notifications</span>
             {unreadCount > 0 && (
@@ -330,14 +330,6 @@ const styles = {
     justifyContent: 'center',
   },
   dropdown: {
-    position: 'absolute' as const,
-    top: '46px',
-    right: '0',
-    width: '320px',
-    maxWidth: 'calc(100vw - 32px)',
-    maxHeight: '400px',
-    overflowY: 'auto' as const,
-    zIndex: 9999,
     background: '#FFFFFF',
     border: '1px solid #E5E7EB',
     borderRadius: '12px',

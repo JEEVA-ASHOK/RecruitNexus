@@ -284,7 +284,7 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
       zIndex: 2000,
       padding: '16px'
     }}>
-      <div className="glass-panel" style={{
+      <div className="glass-panel rn-dash-modal" style={{
         width: '100%',
         maxWidth: '560px',
         maxHeight: '92vh',
@@ -337,8 +337,9 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
               style={{
-                width: '260px',
-                height: '260px',
+                width: 'min(260px, 100%)',
+                aspectRatio: '1 / 1',
+                maxHeight: '260px',
                 borderRadius: '50%', // Circular guide preview
                 overflow: 'hidden',
                 position: 'relative',
@@ -368,7 +369,7 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
             </div>
           ) : (
             <div style={{
-              width: '240px',
+              width: 'min(240px, 100%)',
               height: '240px',
               borderRadius: '50%',
               background: '#F8FAFC',
@@ -462,11 +463,7 @@ export const ProfilePhotoSelectorModal: React.FC<ProfilePhotoSelectorModalProps>
               Photo Filters (10 Options)
             </div>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(5, 1fr)',
-              gap: '10px'
-            }}>
+            <div className="rn-photo-filter-grid">
               {FILTERS.map((f) => (
                 <div
                   key={f.id}

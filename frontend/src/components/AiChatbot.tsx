@@ -145,6 +145,7 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({
       {showTrigger && (
         <button
           onClick={() => (externalIsOpen !== undefined ? handleClose() : setInternalIsOpen(!internalIsOpen))}
+          className="rn-chatbot-trigger"
           style={{
             ...styles.floatingBtn,
             boxShadow: isOpen ? '0 0 25px rgba(37, 99, 235, 0.4)' : '0 8px 25px rgba(37, 99, 235, 0.35)',
@@ -163,7 +164,7 @@ export const AiChatbot: React.FC<AiChatbotProps> = ({
 
       {/* Expanded Chat Drawer */}
       {isOpen && (
-        <div style={styles.chatWindow}>
+        <div className="rn-chatbot-window" style={styles.chatWindow}>
           {/* Header */}
           <div style={styles.header}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -322,12 +323,6 @@ const styles: Record<string, React.CSSProperties> = {
     transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
   },
   chatWindow: {
-    position: 'fixed',
-    bottom: '92px',
-    right: '24px',
-    width: '390px',
-    height: '540px',
-    zIndex: 9998,
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',

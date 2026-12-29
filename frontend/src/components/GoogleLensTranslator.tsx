@@ -197,8 +197,8 @@ export const GoogleLensTranslator: React.FC<GoogleLensTranslatorProps> = ({
 
       {/* Modal Dialog */}
       {isOpen && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalCard} className="glass-panel">
+        <div className="rn-modal-overlay" style={{ ...styles.modalOverlay, zIndex: 10000 }}>
+          <div style={styles.modalCard} className="glass-panel rn-lens-card">
             {/* Modal Header */}
             <div style={styles.modalHeader}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -211,12 +211,12 @@ export const GoogleLensTranslator: React.FC<GoogleLensTranslatorProps> = ({
             </div>
 
             {/* Modal Content Split Screen */}
-            <div style={styles.modalBody}>
+            <div className="rn-lens-body">
               
               {/* Left Column: Image Selector & Crop Panel */}
               <div style={styles.leftColumn}>
                 {!imgSrc ? (
-                  <div style={styles.uploadDropZone}>
+                  <div className="rn-lens-dropzone" style={styles.uploadDropZone}>
                     <Camera size={36} color="#6B7280" style={{ marginBottom: '12px' }} />
                     <input 
                       type="file" 
@@ -393,12 +393,8 @@ const styles = {
     padding: '20px',
   },
   modalCard: {
-    width: '1000px',
-    maxWidth: '100%',
-    maxHeight: '90vh',
     display: 'flex',
     flexDirection: 'column' as const,
-    padding: '24px',
     overflowY: 'auto' as const,
     background: 'var(--glass-bg, rgba(10, 15, 29, 0.85))',
     border: '1px solid var(--glass-border)',
@@ -432,7 +428,6 @@ const styles = {
   uploadDropZone: {
     border: '2px dashed var(--glass-border)',
     borderRadius: '12px',
-    padding: '60px 20px',
     textAlign: 'center' as const,
     background: 'rgba(255, 255, 255, 0.01)',
     display: 'flex',
@@ -472,6 +467,7 @@ const styles = {
     display: 'flex',
     gap: '12px',
     alignItems: 'center',
+    flexWrap: 'wrap' as const,
     background: 'rgba(255,255,255,0.01)',
     padding: '12px',
     border: '1px solid var(--glass-border)',
@@ -560,5 +556,6 @@ const styles = {
     display: 'flex',
     gap: '12px',
     marginTop: '4px',
+    flexWrap: 'wrap' as const,
   }
 };

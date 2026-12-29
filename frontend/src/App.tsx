@@ -78,9 +78,9 @@ function App() {
     <LanguageProvider>
       <Router>
         <RouteChangeLoader />
-        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflowX: 'hidden' }}>
+        <div className="rn-app-shell">
         <NavBar />
-        <main style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+        <main className="rn-app-main">
           <Suspense fallback={<LoadingSpinner fullPage />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -132,7 +132,7 @@ function App() {
           </Routes>
           </Suspense>
         </main>
-        <footer style={styles.footer}>
+        <footer className="rn-footer">
           <p>© {new Date().getFullYear()} RecruitNexus - AI Recruitment Portal. All rights reserved.</p>
         </footer>
         <WelcomeCelebrationBanner />
@@ -143,16 +143,5 @@ function App() {
     </LanguageProvider>
   );
 }
-
-const styles = {
-  footer: {
-    textAlign: 'center' as const,
-    padding: '30px',
-    color: '#6B7280',
-    fontSize: '0.85rem',
-    borderTop: '1px solid var(--glass-border)',
-    marginTop: '60px',
-  }
-};
 
 export default App;

@@ -70,11 +70,11 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.mainLayout}>
+    <div className="rn-register-wrapper">
+      <div className="rn-register-layout">
         
         {/* LEFT COLUMN: ENTERPRISE VALUE PROP */}
-        <div style={styles.leftValProp}>
+        <div className="rn-register-valprop">
           <div style={styles.valIllustrationContainer}>
             <div style={styles.vectorCircle}>
               <UserIcon size={44} color="#2563EB" />
@@ -100,10 +100,10 @@ export const Register: React.FC = () => {
         </div>
 
         {/* VERTICAL DIVIDER */}
-        <div style={styles.verticalDivider} />
+        <div className="rn-register-divider" />
 
         {/* RIGHT COLUMN: REGISTRATION FORM */}
-        <div style={styles.rightFormColumn}>
+        <div className="rn-register-form-col">
           <div style={styles.header}>
             <h2 style={styles.title}>Create your account</h2>
             <p style={styles.subtitle}>Join RecruitNexus to explore top enterprise opportunities</p>
@@ -120,7 +120,7 @@ export const Register: React.FC = () => {
             {/* Account Type Selector */}
             <div style={styles.formGroup}>
               <label style={styles.label}>Registering as</label>
-              <div style={styles.roleContainer}>
+              <div className="rn-auth-grid-2" style={{ marginBottom: '4px' }}>
                 <button
                   type="button"
                   style={{
@@ -226,7 +226,7 @@ export const Register: React.FC = () => {
             {role === 'Candidate' && (
               <div style={styles.formGroup}>
                 <label style={styles.label}>Work Status*</label>
-                <div style={styles.statusCardsGrid}>
+                <div className="rn-auth-grid-2" style={{ marginTop: '4px', gap: '14px' }}>
                   <div
                     onClick={() => setWorkStatus('experienced')}
                     style={{
@@ -277,7 +277,7 @@ export const Register: React.FC = () => {
             {/* Visual Security CAPTCHA */}
             <div style={styles.formGroup}>
               <label style={styles.label}>Security Verification*</label>
-              <div style={styles.captchaRow}>
+              <div className="rn-captcha-row">
                 <div style={styles.captchaBox}>
                   <span style={styles.captchaExpression}>{num1} + {num2} = ?</span>
                 </div>
@@ -287,7 +287,7 @@ export const Register: React.FC = () => {
                   placeholder="Answer"
                   value={captchaInput}
                   onChange={(e) => setCaptchaInput(e.target.value)}
-                  className="glass-input"
+                  className="glass-input rn-captcha-input"
                   style={{ ...styles.fieldInput, paddingLeft: '16px', flex: 1 }}
                 />
                 <button
